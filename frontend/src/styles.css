@@ -185,6 +185,7 @@ kbd {font: .73rem var(--mono); display:inline-flex; align-items:center; gap:2px;
 .exhibit-nav details a {display:block;padding:5px 6px;color:var(--muted);border-radius:5px}
 .exhibit-nav details a.active,.exhibit-nav details a:hover {background:var(--surface-hover);color:var(--text)}
 .lab-settings {display:grid;gap:12px; min-width:0}
+.lab-settings[hidden] {display:none}
 .panel-header {min-height:45px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;border-bottom:1px solid var(--border)}
 .panel-header h2 {font-size:.94rem;letter-spacing:0}
 .panel-title,.panel-actions {display:flex;align-items:center;gap:7px}

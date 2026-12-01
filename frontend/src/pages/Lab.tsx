@@ -21,15 +21,15 @@ const jobStatus = {
   running: '正在计算轨迹…',
 };
 
-type Draft = {params: Params; seed: number | string};
+type Draft = {params: Params; seed: number | string; replacement: number};
 const layoutDefault = (property: '--lab-nav-default' | '--lab-dual-default') =>
   getComputedStyle(document.documentElement).getPropertyValue(property).trim() === '1';
 
 function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const gallery = catalog.galleries.find(g=>g.id===detail.gallery);
-  const [{params, seed}, setDraft] = useState<Draft>(() => {
+  const [{params, seed, replacement}, setDraft] = useState<Draft>(() => {
     const saved = usePreferences.getState().experiments[detail.id];
-    return {params: {...defaults(detail), ...saved?.params}, seed: saved?.seed ?? experimentSeed.default};
+    return {params: {...defaults(detail), ...saved?.params}, seed: saved?.seed ?? experimentSeed.default, replacement: 0};
   });
   const [run,setRun] = useState<Run|null>(null);
   const [step,setStep] = useState(0);
@@ -86,6 +86,10 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
     setDraft(edit); setDirty(true); setPlaying(false);
   }
 
+  function replaceDraft(params: Params, seed?: number) {
+    updateDraft(current => ({params, seed: seed ?? current.seed, replacement: current.replacement + 1}));
+  }
+
   function start() {
     if (playing) {setPlaying(false);return;}
     if (dirty || !run) {void launch(params,seed,true);return;}
@@ -139,16 +143,16 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
             onChange={e=>jump(Number(e.target.value))}/><span className="mono">{events.length?step+1:0} / {events.length}</span></div>
         </div>
       </section>
-      {!expanded && <aside className="lab-settings">
-        <Parameters detail={detail} params={params} seed={seed}
+      <aside className="lab-settings" hidden={expanded}>
+        <Parameters detail={detail} params={params} seed={seed} replacement={replacement}
           setParam={(key: string, value: ParamValue) => updateDraft(current => ({...current, params: {...current.params, [key]: value}}))}
           setSeed={next => updateDraft(current => ({...current, seed: next}))}
-          preset={name => updateDraft(current => ({...current, params: {...defaults(detail), ...detail.presets[name]}}))}
-          reset={() => updateDraft(() => ({params: defaults(detail), seed: experimentSeed.default}))}/>
+          preset={name => replaceDraft({...defaults(detail), ...detail.presets[name]})}
+          reset={() => replaceDraft(defaults(detail), experimentSeed.default)}/>
         <div className="metric-panel"><div className="panel-header"><h2>实时指标</h2></div>
           {metricEntries.length ? <dl>{metricEntries.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{show(value)}</dd></div>)}</dl> : <p className="empty-inline">运行后显示计算指标。</p>}
         </div>
-      </aside>}
+      </aside>
       <section className="knowledge-panel">
         <div className="knowledge-tabs" role="group" aria-label="学习内容">
           {tabs.map(({id,name,icon:Icon})=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{name}</button>)}

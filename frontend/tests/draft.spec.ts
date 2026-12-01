@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('本地图像只更新自己的参数，较早选中的图像不能覆盖较新的图像', async ({page}) => {
+test('本地图像合入当前草稿，重置会取消旧解码且画布放大会保留草稿', async ({page}) => {
   await page.addInitScript(() => {
     window.createImageBitmap = new Proxy(window.createImageBitmap, {
       async apply(decode, owner, args) {
@@ -21,6 +21,8 @@ test('本地图像只更新自己的参数，较早选中的图像不能覆盖�
   const matrix = page.getByLabel('输入矩阵或本地图像');
   const seed = page.getByLabel('随机种子');
   const stride = page.getByLabel('Stride', {exact: true});
+  const reset = page.getByRole('button', {name: '恢复默认参数'});
+  const defaultMatrix = await matrix.inputValue();
   const html = page.locator('html');
   const [black, white] = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -48,5 +50,26 @@ test('本地图像只更新自己的参数，较早选中的图像不能覆盖�
   await page.evaluate(() => window.dispatchEvent(new Event('older.png')));
   await expect(html).toHaveAttribute('data-decoded', 'older.png');
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(matrix).toHaveValue(/^1 1 /);
+
+  await reset.click();
+  await expect(matrix).toHaveValue(defaultMatrix);
+  await input.setInputFiles({name: 'reset.png', mimeType: 'image/png', buffer: Buffer.from(black, 'base64')});
+  await expect(html).toHaveAttribute('data-decoding', 'reset.png');
+  await stride.fill('2');
+  await reset.click();
+  await page.evaluate(() => window.dispatchEvent(new Event('reset.png')));
+  await expect(html).toHaveAttribute('data-decoded', 'reset.png');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(matrix).toHaveValue(defaultMatrix);
+  await expect(stride).toHaveValue('1');
+
+  await input.setInputFiles({name: 'zoom.png', mimeType: 'image/png', buffer: Buffer.from(white, 'base64')});
+  await expect(html).toHaveAttribute('data-decoding', 'zoom.png');
+  await page.getByRole('button', {name: '放大画布'}).click();
+  await expect(page.getByRole('heading', {name: '实验参数'})).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('zoom.png')));
+  await expect(html).toHaveAttribute('data-decoded', 'zoom.png');
+  await page.getByRole('button', {name: '退出画布放大'}).click();
   await expect(matrix).toHaveValue(/^1 1 /);
 });

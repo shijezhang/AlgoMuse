@@ -98,7 +98,7 @@ function ImageInput({value, onChange}: {value: string; onChange: (value: string)
     {error && <small role="alert">{error}</small>}</div>;
 }
 
-function Field({field,value,change}: {field:Parameter;value:ParamValue;change:(value:ParamValue)=>void}) {
+function Field({field,value,change,replacement}: {field:Parameter;value:ParamValue;change:(value:ParamValue)=>void;replacement:number}) {
   const id = useId();
   let input: ReactNode;
   switch (field.kind) {
@@ -121,19 +121,19 @@ function Field({field,value,change}: {field:Parameter;value:ParamValue;change:(v
     <label htmlFor={id}>{field.label}</label>{input}<small>{field.help}</small>
     {field.kind==='grid' && <GridEditor value={String(value)} onChange={change}/>}
     {field.kind==='points' && <PointEditor value={String(value)} onChange={change}/>}
-    {field.kind==='image' && <ImageInput value={String(value)} onChange={change}/>}
+    {field.kind==='image' && <ImageInput key={replacement} value={String(value)} onChange={change}/>}
   </div>;
 }
 
-export function Parameters({detail,params,seed,setParam,setSeed,preset,reset}: {
-  detail:Detail;params:Params;seed:number|string;setParam:(key:string,value:ParamValue)=>void;setSeed:(value:number|string)=>void;preset:(name:string)=>void;reset:()=>void;
+export function Parameters({detail,params,seed,setParam,setSeed,preset,reset,replacement}: {
+  detail:Detail;params:Params;seed:number|string;setParam:(key:string,value:ParamValue)=>void;setSeed:(value:number|string)=>void;preset:(name:string)=>void;reset:()=>void;replacement:number;
 }) {
   return <div className="parameter-panel">
     <div className="panel-header"><h2>实验参数</h2><button className="icon-button" aria-label="恢复默认参数" title="恢复默认参数" onClick={reset}><RotateCcw size={15}/></button></div>
     <div className="parameters">
       {!!Object.keys(detail.presets).length && <div className="field"><label htmlFor="preset">实验预设</label><select id="preset" value="" onChange={e=>preset(e.target.value)}><option value="" disabled>选择预设</option>
         {Object.keys(detail.presets).map(name=><option key={name}>{name}</option>)}</select></div>}
-      {detail.params.map(field=><Field key={field.key} field={field} value={params[field.key]??field.default} change={value=>setParam(field.key,value)}/>)}
+      {detail.params.map(field=><Field key={field.key} field={field} value={params[field.key]??field.default} change={value=>setParam(field.key,value)} replacement={replacement}/>)}
       <div className="field"><label htmlFor="seed">随机种子</label><input id="seed" type="number" value={seed} min={experimentSeed.min} max={experimentSeed.max} step="1"
         onChange={e=>setSeed(e.target.value===''?'':Number(e.target.value))}/><small>相同参数与种子可复现计算。</small></div>
     </div>
