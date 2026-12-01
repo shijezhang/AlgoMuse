@@ -6,6 +6,7 @@ from time import perf_counter
 import numpy as np
 
 from ..core import Exhibit, InputError, Param, numbers, softmax, view
+from ._attention import causal_mask, scaled_dot_product
 
 
 @dataclass
@@ -111,13 +112,15 @@ def forward(model, tokens, ops, previous=None, trace=None):
         outputs.append((key, value))
 
         width = model.dimension // model.heads
-        mask = np.arange(len(key))[None, :] > token_positions[:, None]
+        mask = causal_mask(token_positions, len(key))
         weights, heads_output = [], []
         for head in range(model.heads):
             chunk = slice(head * width, (head + 1) * width)
-            dot = ops.multiply(query[:, chunk], key[:, chunk].T) / np.sqrt(width)
-            weights.append(softmax(np.where(mask, -np.inf, dot)))
-            heads_output.append(ops.multiply(weights[-1], value[:, chunk]))
+            _, _, probabilities, head_output = scaled_dot_product(
+                query[:, chunk], key[:, chunk], value[:, chunk], mask, multiply=ops.multiply,
+            )
+            weights.append(probabilities)
+            heads_output.append(head_output)
         mixed = ops.multiply(np.concatenate(heads_output, axis=-1), layer.output)
         if trace:
             activation_stage(trace, prefix + " · 因果注意力", "分头计算缩放点积，屏蔽未来位置并按行归一化。",

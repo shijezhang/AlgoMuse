@@ -2,16 +2,8 @@
 
 import numpy as np
 
-from ..core import Exhibit, InputError, Param, matrix, softmax, view
-
-
-def scaled_attention(query, key, value, causal):
-    raw_scores = query @ key.T
-    scaled_scores = raw_scores / np.sqrt(query.shape[-1])
-    masked = np.triu(np.ones(scaled_scores.shape, dtype=bool), k=1) if causal else np.zeros_like(scaled_scores, dtype=bool)
-    # 被遮挡的 logits 在指数运算后贡献为零。
-    weights = softmax(np.where(masked, -np.inf, scaled_scores))
-    return raw_scores, scaled_scores, masked, weights, weights @ value
+from ..core import Exhibit, InputError, Param, matrix, view
+from ._attention import causal_mask, scaled_dot_product
 
 
 def run(params, trace):
@@ -49,12 +41,14 @@ def run(params, trace):
 
     head_outputs = []
     attention_matrices = []
+    mask = (causal_mask(np.arange(token_count), token_count) if params["causal"]
+            else np.zeros((token_count, token_count), dtype=bool))
     for index in range(heads):
         head = index + 1
         start = index * head_dimension
         columns = slice(start, start + head_dimension)
         query, key, value = q[:, columns], k[:, columns], v[:, columns]
-        raw, scaled, mask, weights, output = scaled_attention(query, key, value, params["causal"])
+        raw, scaled, weights, output = scaled_dot_product(query, key, value, mask)
         head_metrics = {**metrics, "当前 Head": head}
         trace.emit("分头与点积", f"第 {head} 个 Head 取第 {start + 1}–{start + head_dimension} 列，计算 QKᵀ。", {
             "head": head, "Q_head": query, "K_head": key, "V_head": value, "scores": raw,
