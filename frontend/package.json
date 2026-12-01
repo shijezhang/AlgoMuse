@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "build": "tsc --noEmit && vite build",
     "test": "playwright test"
   },

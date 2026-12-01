@@ -2,5 +2,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 (cd backend && uv run --locked pytest)
+npm --prefix frontend run check:architecture
 npm --prefix frontend run build
 npm --prefix frontend test
