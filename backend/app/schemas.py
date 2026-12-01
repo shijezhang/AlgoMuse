@@ -1,8 +1,24 @@
 """API response schemas. Exhibit-specific tensor states remain open JSON objects."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+
+Seed = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
+Previews = dict[str, list[dict[str, Any]]]
+
+
+class RunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    params: dict[str, Any] = Field(default_factory=dict, max_length=40)
+    seed: Seed = 42
+
+
+class CompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    variants: list[dict[str, Any]] = Field(min_length=2, max_length=3)
+    seed: Seed = 42
 
 
 class Health(BaseModel):
@@ -98,6 +114,10 @@ class ComparisonResponse(BaseModel):
 class ErrorDetail(BaseModel):
     code: str
     message: str
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorDetail
 
 
 class JobResponse(BaseModel):

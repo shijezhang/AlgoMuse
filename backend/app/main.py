@@ -1,12 +1,10 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -14,29 +12,26 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import SCHEMA_VERSION, Exhibit, InputError, RunLimit
 from .engine import JobStore, execute
 from .registry import REGISTRY, catalog
-from .schemas import CatalogResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse
+from .schemas import (
+    CatalogResponse, CompareRequest, ErrorDetail, ErrorResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse,
+    Previews, RunRequest,
+)
 
-app = FastAPI(title="Algorithm Museum", version="1.0.0")
+app = FastAPI(title="Algorithm Museum", version="1.0.0", responses={
+    400: {"description": "Invalid Host header", "content": {"text/plain": {"schema": {"type": "string"}}}},
+})
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 jobs = JobStore()
 CONTENT = Path(__file__).resolve().parents[2] / "content" / "exhibits"
-Seed = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
-
-
-class RunRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    params: dict[str, Any] = Field(default_factory=dict, max_length=40)
-    seed: Seed = 42
-
-
-class CompareRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    variants: list[dict[str, Any]] = Field(min_length=2, max_length=3)
-    seed: Seed = 42
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
+    payload = ErrorResponse(error=ErrorDetail(code=code, message=message))
+    return JSONResponse(payload.model_dump(), status_code=status)
+
+
+def error_responses(*statuses: int) -> dict:
+    return {status: {"model": ErrorResponse} for status in statuses}
 
 
 class LocalInputMiddleware:
@@ -129,12 +124,12 @@ def get_catalog() -> dict:
     return catalog()
 
 
-@app.get("/api/exhibits/{exhibit_id}", response_model=ExhibitDetail)
+@app.get("/api/exhibits/{exhibit_id}", response_model=ExhibitDetail, responses=error_responses(404, 422))
 def exhibit_detail(exhibit_id: str) -> dict:
     return exhibit_or_404(exhibit_id).metadata(detail=True)
 
 
-@app.get("/api/exhibits/{exhibit_id}/knowledge", response_model=KnowledgeResponse)
+@app.get("/api/exhibits/{exhibit_id}/knowledge", response_model=KnowledgeResponse, responses=error_responses(404, 422))
 def exhibit_knowledge(exhibit_id: str) -> dict:
     exhibit = exhibit_or_404(exhibit_id)
     path = CONTENT / f"{exhibit.id}.md"
@@ -155,22 +150,24 @@ def preview(exhibit_id: str) -> list:
     return []
 
 
-@app.get("/api/previews")
-def get_previews() -> dict:
+@app.get("/api/previews", response_model=Previews)
+def get_previews() -> Previews:
     return {key: preview(key) for key in REGISTRY}
 
 
-@app.post("/api/exhibits/{exhibit_id}/runs", status_code=202, response_model=JobResponse)
+@app.post("/api/exhibits/{exhibit_id}/runs", status_code=202, response_model=JobResponse,
+          responses=error_responses(403, 404, 413, 422, 429))
 def start_run(exhibit_id: str, request: RunRequest) -> dict:
     return jobs.submit(exhibit_or_404(exhibit_id), [request.params], request.seed)
 
 
-@app.post("/api/exhibits/{exhibit_id}/compare", status_code=202, response_model=JobResponse)
+@app.post("/api/exhibits/{exhibit_id}/compare", status_code=202, response_model=JobResponse,
+          responses=error_responses(403, 404, 413, 422, 429))
 def compare(exhibit_id: str, request: CompareRequest) -> dict:
     return jobs.submit(exhibit_or_404(exhibit_id), request.variants, request.seed)
 
 
-@app.get("/api/runs/{run_id}", response_model=JobResponse)
+@app.get("/api/runs/{run_id}", response_model=JobResponse, responses=error_responses(404, 422))
 def run_status(run_id: str) -> dict:
     job = jobs.get(run_id)
     if job is None:
@@ -178,7 +175,7 @@ def run_status(run_id: str) -> dict:
     return job
 
 
-@app.delete("/api/runs/{run_id}", response_model=JobResponse)
+@app.delete("/api/runs/{run_id}", response_model=JobResponse, responses=error_responses(403, 404, 422))
 def cancel_run(run_id: str) -> dict:
     job = jobs.get(run_id, cancel=True)
     if job is None:
