@@ -27,9 +27,10 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const [error,setError] = useState('');
   const [dirty,setDirty] = useState(false);
   const [expanded,setExpanded] = useState(false);
-  const [sidebar,setSidebar] = useState(true);
+  const [sidebar,setSidebar] = useState(()=>window.matchMedia('(min-width: 686px)').matches);
   const [tab,setTab] = useState<typeof tabs[number]['id']>('knowledge');
-  const [selectedVisual,setSelectedVisual] = useState(0);
+  const [selectedVisual,setSelectedVisual] = useState<string|null>(null);
+  const [dual,setDual] = useState(()=>detail.id==='decision-tree' && window.matchMedia('(min-width: 1081px)').matches);
   const active = useRef<AbortController|null>(null);
   const favorite = usePreferences(s=>s.favorites.includes(detail.id));
   const toggle = usePreferences(s=>s.toggleFavorite);
@@ -37,7 +38,8 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const events = run?.events ?? [];
   const frame = events[step];
   const views = frame?.state.views ?? [];
-  const visualIndex = Math.min(selectedVisual, Math.max(0,views.length-1));
+  const visualIndex = Math.max(0, views.findIndex(view=>view.title===selectedVisual));
+  const nextVisual = dual && views.length > 1 ? views[(visualIndex+1)%views.length] : null;
   const ended = events.length>0 && step===events.length-1;
   const metricEntries = Object.entries(frame?.metrics??{});
 
@@ -53,7 +55,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
       const job = await api.run(detail.id,nextParams,Number(nextSeed));
       const result = await waitForRun(job,controller.signal,status=>setBusy(status==='queued'?'实验等待执行…':'正在计算轨迹…'));
       if (controller.signal.aborted) return;
-      setRun(result); setStep(0); setSelectedVisual(0); setDirty(false);
+      setRun(result); setStep(0); setSelectedVisual(null); setDirty(false);
       setPlaying(auto && result.events.length>1);
       usePreferences.getState().save(detail.id,nextParams,Number(nextSeed));
     } catch (failure) {
@@ -106,12 +108,18 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
           <button className="icon-button" aria-label={sidebar?'折叠展品导航':'展开展品导航'} aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><PanelLeft size={17}/></button>
           <button className="icon-button" aria-label={expanded?'退出画布放大':'放大画布'} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
         </div></div>
-        <div className="experiment-status"><span className={`run-status ${ended&&!dirty?'completed':''}`} role="status">{busy || (dirty?'参数已修改':error?'实验出错':playing?'播放中':ended?'实验已完成':step>0?'已暂停':run?'就绪':'等待运行')}</span>
+        <div className="experiment-status"><span className={`run-status ${ended&&!dirty?'completed':''}`} role="status">{busy || (error?'实验出错':dirty?'参数已修改':playing?'播放中':ended?'实验已完成':step>0?'已暂停':run?'就绪':'等待运行')}</span>
           {frame && <span>{frame.phase}</span>}</div>
         {error && <div className="notice error" role="alert">{error}</div>}
         {!!views.length ? <div className="canvas-content">
-          {views.length>1 && <div className="visual-tabs" role="group" aria-label="切换可视化">{views.map((view,index)=><button key={index} aria-pressed={index===visualIndex} onClick={()=>setSelectedVisual(index)}>{view.title}</button>)}</div>}
-          <div className="canvas-figure"><Visualization data={views[visualIndex]}/></div>
+          {views.length>1 && <div className="visual-selection">
+            <div className="visual-tabs" role="group" aria-label="切换可视化">{views.map((view,index)=><button key={index} aria-pressed={index===visualIndex} onClick={()=>setSelectedVisual(view.title)}>{view.title}</button>)}</div>
+            <button className="icon-button dual-toggle" title={dual?'单图查看':'并排查看'} aria-label="并排查看" aria-pressed={dual} onClick={()=>setDual(v=>!v)}><Columns2 size={16}/></button>
+          </div>}
+          <div className={nextVisual?'canvas-figure canvas-dual':'canvas-figure'}>
+            <div className="visual-panel">{nextVisual && <h3>{views[visualIndex].title}</h3>}<Visualization data={views[visualIndex]}/></div>
+            {nextVisual && <div className="visual-panel"><h3>{nextVisual.title}</h3><Visualization data={nextVisual}/></div>}
+          </div>
         </div> : <div className="canvas-empty"><FlaskConical size={32}/><p>{busy?'轨迹就绪后将在这里显示。':'运行实验以生成可视化。'}</p></div>}
         {frame && <p className="frame-explanation">{frame.explanation}</p>}
         <div className="playback">
@@ -122,7 +130,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
             <button className="icon-button" aria-label="上一步" disabled={!run||step===0||Boolean(busy)} onClick={()=>jump(step-1)}><SkipBack size={17}/></button>
             <button className="icon-button" aria-label="下一步" disabled={!run||ended||Boolean(busy)} onClick={()=>jump(step+1)}><SkipForward size={17}/></button>
             <button className="icon-button" aria-label="重置实验" disabled={!run && !busy && !error} onClick={()=>{active.current?.abort();setBusy('');setError('');jump(0);}}><RotateCcw size={17}/></button>
-            <label className="speed">速度 <select aria-label="播放速度" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value=".5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+            <label className="speed">速度 <select aria-label="播放速度" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
           </div>
           <div className="timeline"><input aria-label="实验时间轴" type="range" min="0" max={Math.max(events.length-1,0)} value={step} disabled={events.length<2||Boolean(busy)}
             onChange={e=>jump(Number(e.target.value))}/><span className="mono">{events.length?step+1:0} / {events.length}</span></div>

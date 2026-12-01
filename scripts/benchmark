@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../backend"
+uv run --locked python - <<'PY'
+from json import dumps
+from statistics import median
+
+from app.engine import execute
+from app.registry import catalog, REGISTRY
+
+print(f"{'Exhibit':23} {'p50 ms':>9} {'max ms':>9} {'frames':>7} {'JSON bytes':>11}")
+for meta in catalog()["exhibits"]:
+    name = meta["id"]
+    runs = [execute(REGISTRY[name], {}, 42, "benchmark") for _ in range(5)]
+    times = [run["elapsed_ms"] for run in runs]
+    last = runs[-1]
+    size = len(dumps(last, ensure_ascii=False, separators=(",", ":")).encode())
+    print(f"{name:23} {median(times):9.3f} {max(times):9.3f} {len(last['events']):7d} {size:11,d}")
+PY

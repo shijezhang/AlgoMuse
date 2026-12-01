@@ -42,7 +42,8 @@ function GalleryCard({gallery,count}: {gallery: Gallery;count: number}) {
 }
 
 export function Home({catalog}: {catalog:Catalog}) {
-  const previews = usePreviews().data;
+  const previewQuery = usePreviews();
+  const previews = previewQuery.data;
   const recent = usePreferences(s=>s.recent);
   const favorites = usePreferences(s=>s.favorites);
   const sort = previews?.sorting?.[0];
@@ -59,7 +60,7 @@ export function Home({catalog}: {catalog:Catalog}) {
       </div>
       <Link to="/exhibits/sorting" className="hero-figure" aria-label="打开快速排序实验">
         <div className="figure-toolbar"><span><span className="figure-status"/> 排序算法对比</span><span className="mono">QUICKSORT</span></div>
-        <div className="figure-plot">{sort ? <Visualization data={sort} compact/> : <div className="figure-loading">正在读取排序预览…</div>}</div>
+        <div className="figure-plot">{sort ? <Visualization data={sort} compact/> : <div className="figure-loading">{previewQuery.error?'暂时无法读取排序预览':'正在读取排序预览…'}</div>}</div>
         <div className="figure-footer"><span>默认实验 · 真实计算快照</span><span className="mono">SEED 42</span></div>
       </Link>
     </section>

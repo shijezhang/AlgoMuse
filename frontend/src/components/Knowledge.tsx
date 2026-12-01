@@ -14,7 +14,7 @@ hljs.registerLanguage('python',python);
 export function Markdown({data}: {data:KnowledgeData}) {
   return <div className="markdown">
     <ReactMarkdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[rehypeKatex]}
-      components={{a:({children,...props})=><a {...props} target="_blank" rel="noreferrer">{children}</a>}}>
+      components={{h1:({children})=><h2>{children}</h2>, table:({children})=><div className="data-scroll"><table>{children}</table></div>, a:({children,...props})=><a {...props} target="_blank" rel="noreferrer">{children}</a>}}>
       {data.markdown}
     </ReactMarkdown>
   </div>;

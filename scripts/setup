@@ -3,3 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 uv sync --locked --project backend
 npm --prefix frontend ci
+if [[ "${1:-}" == "--with-browser" ]]; then
+  (cd frontend && npm exec -- playwright install chromium)
+fi

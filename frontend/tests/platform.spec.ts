@@ -56,6 +56,10 @@ test('梯度下降在移动宽度切换轨迹和损失，并运行发散预设',
   const canvas=page.getByRole('region',{name:'实验画布'});
   await expect(canvas.getByRole('button',{name:'开始播放'})).toBeVisible();
   await expect(canvas.getByRole('group',{name:'切换可视化'}).getByRole('button')).toHaveCount(2);
+  await expect(page.getByRole('navigation',{name:'展品导航'})).toHaveCount(0);
+  await canvas.getByRole('button',{name:'展开展品导航'}).click();
+  await expect(page.getByRole('navigation',{name:'展品导航'})).toBeVisible();
+  await canvas.getByRole('button',{name:'折叠展品导航'}).click();
   await canvas.getByRole('group',{name:'切换可视化'}).getByRole('button').last().click();
   await expect(canvas.locator('.canvas-figure svg')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
@@ -86,4 +90,22 @@ test('注意力可切换因果遮罩并查看 Query 分布', async ({page})=>{
   await expect(page.getByRole('heading',{name:'实验参数'})).toHaveCount(0);
   await canvas.getByRole('button',{name:'退出画布放大'}).click();
   await expect(page.getByRole('heading',{name:'实验参数'})).toBeVisible();
+});
+
+test('六大展馆的学习顺序与目录筛选', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const galleries = {'classical':3,'machine-learning':4,'deep-learning':3,'llm':4,'post-training':4,'agent':2};
+  for (const [id,count] of Object.entries(galleries)) {
+    await page.goto('/galleries/'+id);
+    await expect(page.locator('.roadmap li')).toHaveCount(count);
+    await expect(page.locator('.exhibit-card')).toHaveCount(count);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  }
+  await page.getByLabel('筛选算法').fill('不匹配');
+  await expect(page.getByText('没有符合筛选条件的展品。')).toBeVisible();
+  await page.getByLabel('筛选算法').fill('Agent');
+  await expect(page.locator('.exhibit-card')).toHaveCount(1);
+  await page.emulateMedia({colorScheme:'light'});
+  await page.getByLabel('界面主题').selectOption('system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
 });

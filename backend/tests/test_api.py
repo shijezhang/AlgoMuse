@@ -20,9 +20,11 @@ def test_catalog_and_source():
     health = client.get("/api/health").json()
     catalog = client.get("/api/catalog").json()
     assert len(catalog["galleries"]) == 6
-    assert health["exhibit_count"] == len(catalog["exhibits"])
+    assert health["exhibit_count"] == len(catalog["exhibits"]) == 20
+    previews = client.get("/api/previews").json()
     for exhibit in catalog["exhibits"]:
         identifier = exhibit["id"]
+        assert previews[identifier][0]["kind"] == exhibit["preview"]
         assert client.get(f"/api/exhibits/{identifier}").json()["params"]
         knowledge = client.get(f"/api/exhibits/{identifier}/knowledge").json()
         assert knowledge["markdown"].strip() and knowledge["source"]["text"].strip()
@@ -41,6 +43,10 @@ def test_comparison_and_reported_validation():
     assert client.post("/api/exhibits/sorting/runs", json={"seed": -1}).status_code == 422
     assert client.post("/api/exhibits/sorting/runs", json={"params": {"unknown": True}}).status_code == 422
     assert client.get("/api/runs/unknown").json()["error"]["code"] == "not_found"
+    assert client.delete("/api/runs/unknown").json()["error"]["code"] == "not_found"
+    cancelled = client.delete(f"/api/runs/{comparison['run_id']}")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "completed"
     invalid = client.post("/api/exhibits/sorting/runs", json={"params": {"values": "word"}}).json()
     assert finish(invalid)["error"]["code"] == "invalid_input"
 

@@ -96,7 +96,7 @@ export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}
           <NavLink to="/collection" onClick={()=>setNav(false)}><Bookmark size={15}/> 我的收藏</NavLink>
         </nav>
         <div className="header-actions">
-          <button className="search-button" onClick={()=>setSearch(true)}><Search size={16}/><span>搜索算法</span><kbd><Command size={11}/> K</kbd></button>
+          <button className="search-button" aria-label="搜索算法" onClick={()=>setSearch(true)}><Search size={16}/><span>搜索算法</span><kbd><Command size={11}/> K</kbd></button>
           <label className="theme-select icon-button" title="切换主题"><ThemeIcon size={17}/><select aria-label="界面主题" value={theme} onChange={e=>setTheme(e.target.value as typeof theme)}>
             <option value="dark">深色</option><option value="light">浅色</option><option value="system">跟随系统</option>
           </select></label>
@@ -104,7 +104,7 @@ export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}
         </div>
       </div>
     </header>
-    <main id="main-content">{children}</main>
+    <main id="main-content" tabIndex={-1}>{children}</main>
     <footer className="footer"><div><Link to="/" className="brand"><Mark/><span>Algorithm Museum</span></Link><span>本地算法实验室</span></div><Link to="/exhibits">浏览算法目录</Link></footer>
     {search && <Palette catalog={catalog} onClose={()=>setSearch(false)}/>}
   </>;
