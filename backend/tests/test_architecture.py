@@ -10,7 +10,8 @@ APPLICATION_IMPORTS = {
     "app.view_schema": set(),
     "app.schemas": {"app.view_schema"},
     "app.registry": {"app.core", "app.algorithms"},
-    "app.main": {"app.core", "app.engine", "app.registry", "app.schemas"},
+    "app.exhibit_resources": {"app.core", "app.engine", "app.registry"},
+    "app.main": {"app.core", "app.engine", "app.exhibit_resources", "app.registry", "app.schemas"},
 }
 HTTP_FRAMEWORKS = {"fastapi", "pydantic", "starlette", "uvicorn"}
 

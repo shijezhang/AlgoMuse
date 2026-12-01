@@ -2,7 +2,8 @@ from time import sleep
 
 from fastapi.testclient import TestClient
 
-from app.main import CONTENT, app
+from app.exhibit_resources import CONTENT
+from app.main import app
 from app.registry import GALLERIES, REGISTRY
 
 client = TestClient(app)

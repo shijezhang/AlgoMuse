@@ -1,5 +1,3 @@
-from functools import lru_cache
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
@@ -10,7 +8,8 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .core import SCHEMA_VERSION, Exhibit, InputError, RunLimit
-from .engine import JobStore, execute
+from .engine import JobStore
+from .exhibit_resources import previews, read_knowledge
 from .registry import REGISTRY, catalog
 from .schemas import (
     DEFAULT_SEED, CatalogResponse, CompareRequest, ErrorDetail, ErrorResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse,
@@ -22,7 +21,6 @@ app = FastAPI(title="Algorithm Museum", version="1.0.0", responses={
 })
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 jobs = JobStore()
-CONTENT = Path(__file__).resolve().parents[2] / "content" / "exhibits"
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -109,9 +107,10 @@ async def run_limit(_request, exc):
 
 
 def exhibit_or_404(exhibit_id: str) -> Exhibit:
-    if exhibit_id not in REGISTRY:
+    exhibit = REGISTRY.get(exhibit_id)
+    if exhibit is None:
         raise HTTPException(404, "找不到该算法展品。")
-    return REGISTRY[exhibit_id]
+    return exhibit
 
 
 @app.get("/api/health", response_model=Health)
@@ -131,28 +130,12 @@ def exhibit_detail(exhibit_id: str) -> dict:
 
 @app.get("/api/exhibits/{exhibit_id}/knowledge", response_model=KnowledgeResponse, responses=error_responses(404, 422))
 def exhibit_knowledge(exhibit_id: str) -> dict:
-    exhibit = exhibit_or_404(exhibit_id)
-    path = CONTENT / f"{exhibit.id}.md"
-    return {"markdown": path.read_text(encoding="utf-8"), "source": exhibit.source()}
-
-
-@lru_cache(maxsize=24)
-def preview(exhibit_id: str) -> list:
-    run = execute(exhibit_or_404(exhibit_id), {}, DEFAULT_SEED)
-    key = exhibit_or_404(exhibit_id).preview
-    events = run["events"]
-    if exhibit_id == "sorting" and len(events) > 8:
-        events = events[: len(events) // 6]
-    for event in reversed(events):
-        for visual in event["state"].get("views", []):
-            if visual["kind"] == key:
-                return [visual]
-    return []
+    return read_knowledge(exhibit_or_404(exhibit_id))
 
 
 @app.get("/api/previews", response_model=Previews)
 def get_previews() -> Previews:
-    return {key: preview(key) for key in REGISTRY}
+    return previews(DEFAULT_SEED)
 
 
 @app.post("/api/exhibits/{exhibit_id}/runs", status_code=202, response_model=JobResponse,

@@ -73,6 +73,7 @@ class Exhibit:
     presets: dict[str, dict[str, Any]] = field(default_factory=dict)
     compare_key: str | None = None
     preview: str = "line"
+    preview_frame_limit: Callable[[int], int] | None = None
 
     def config(self, supplied: dict[str, Any]) -> dict[str, Any]:
         extra = set(supplied) - {p.key for p in self.params}

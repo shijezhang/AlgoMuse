@@ -201,5 +201,5 @@ EXHIBITS = [Exhibit(
         "比较逆序输入": {"shape": "reverse", "method": "bubble"},
         "观察稳定归并": {"shape": "custom", "values": "7, 3, 7, 3, 2, 8, 4", "method": "merge"},
         "近乎有序": {"shape": "near", "method": "insertion"},
-    }, "method", "bars",
+    }, "method", "bars", preview_frame_limit=lambda count: count // 6 if count > 8 else count,
 )]
