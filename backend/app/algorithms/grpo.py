@@ -3,7 +3,7 @@
 import numpy as np
 
 from ..core import Exhibit, Param, softmax, view
-from .ppo import clipped_surrogate
+from ._policy import clipped_surrogate, log_softmax
 
 
 ANSWERS = np.array([4, 8, 11, 12])
@@ -31,8 +31,7 @@ def group_advantages(rewards):
 
 def exact_kl(logits, reference):
     # 离散空间只有四个动作，直接求和可得到真实 KL。
-    shifted = logits - np.max(logits)
-    log_policy = shifted - np.log(np.exp(shifted).sum())
+    log_policy = log_softmax(logits)
     probabilities = np.exp(log_policy)
     log_ratio = log_policy - np.log(reference)
     kl = float(probabilities @ log_ratio)
@@ -44,7 +43,7 @@ def grpo_gradient(logits, reference, actions, old_logp, advantages, clip, beta):
     kl, kl_gradient, probabilities, log_probabilities = exact_kl(logits, reference)
     ratios = np.exp(log_probabilities[actions] - old_logp)
     raw, bounded, terms, flat = clipped_surrogate(ratios, advantages, clip)
-    coefficients = np.where(flat, 0, ratios * advantages) / len(actions)
+    coefficients = np.where(flat, 0, raw) / len(actions)
     log_gradient = np.eye(len(logits))[actions] - probabilities
     gradient = coefficients @ log_gradient - beta * kl_gradient
     return float(terms.mean() - beta * kl), gradient, ratios, raw, bounded, terms, flat, kl

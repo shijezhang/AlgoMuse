@@ -3,6 +3,8 @@
 import numpy as np
 
 from ..core import Exhibit, Param, softmax, view
+from ._policy import log_softmax
+
 
 PROMPTS = ["用一句话解释自注意力", "排序时如何保留同值元素的顺序？", "缓存为什么能加快逐步生成？"]
 RESPONSES = [
@@ -11,11 +13,6 @@ RESPONSES = [
     ["因果模型只为新位置补算 K 和 V。", "缓存改变每步预测标签。", "历史位置的 K/V 可以复用。"],
 ]
 PAIRS = [(0, 2, 1), (0, 0, 1), (1, 0, 1), (1, 0, 2), (2, 2, 1), (2, 0, 1)]
-
-
-def log_softmax(logits):
-    shifted = logits - logits.max(axis=-1, keepdims=True)
-    return shifted - np.log(np.exp(shifted).sum(axis=-1, keepdims=True))
 
 
 def dpo_objective(policy, reference, pairs, beta):

@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from app.algorithms import grpo, ppo
+from app.algorithms._policy import clipped_surrogate
 from app.core import Trace
 
 
@@ -39,6 +40,15 @@ def test_ppo_gae_resets_between_complete_trajectories():
     no_future, immediate = ppo.gae(rewards, value, following, terminal, 0, decay)
     assert no_future == pytest.approx(rewards - value)
     assert immediate == pytest.approx(rewards - value)
+
+
+def test_clipped_surrogate_keeps_the_unclipped_derivative_at_thresholds():
+    epsilon = 0.2
+    ratios = np.array([1 + epsilon, 1 - epsilon, 1.21, 0.79, 1.21])
+    advantages = np.array([1, -1, 1, -1, 0])
+    _, _, terms, flat = clipped_surrogate(ratios, advantages, epsilon)
+    assert terms == pytest.approx([1.2, -0.8, 1.2, -0.8, 0])
+    assert flat.tolist() == [False, False, True, True, False]
 
 
 def test_ppo_objective_and_gradient_match_independent_calculation():

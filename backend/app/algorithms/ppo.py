@@ -3,6 +3,7 @@
 import numpy as np
 
 from ..core import Exhibit, Param, softmax, view
+from ._policy import clipped_surrogate
 
 
 CELLS = ("陷阱", "走廊 1", "起点", "走廊 3", "目标")
@@ -27,22 +28,13 @@ def gae(rewards, estimates, following, terminal, gamma, decay):
     return delta, advantages
 
 
-def clipped_surrogate(ratios, advantages, epsilon):
-    raw = ratios * advantages
-    bounded = np.clip(ratios, 1 - epsilon, 1 + epsilon) * advantages
-    terms = np.minimum(raw, bounded)
-    # 优势为正时上界截断，优势为负时下界截断。
-    flat = ((advantages > 0) & (ratios > 1 + epsilon)) | ((advantages < 0) & (ratios < 1 - epsilon))
-    return raw, bounded, terms, flat
-
-
 def ppo_gradient(logits, state, action, old_prob, advantages, epsilon):
     probabilities = softmax(logits[state])
     ratios = probabilities[np.arange(len(action)), action] / old_prob
     raw, bounded, terms, flat = clipped_surrogate(ratios, advantages, epsilon)
     # Softmax 的 log π(a|s) 对 logits 的梯度是 one-hot(a) - π。
     log_gradient = np.eye(logits.shape[-1])[action] - probabilities
-    coefficients = np.where(flat, 0, ratios * advantages) / len(action)
+    coefficients = np.where(flat, 0, raw) / len(action)
     gradient = np.zeros_like(logits)
     np.add.at(gradient, state, coefficients[:, None] * log_gradient)
     return float(terms.mean()), gradient, ratios, raw, bounded, terms, flat
