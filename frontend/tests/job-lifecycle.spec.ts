@@ -3,6 +3,12 @@ import type { Route } from '@playwright/test';
 
 const sortingRuns = '**/api/exhibits/sorting/runs';
 
+function defer<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return {promise, resolve};
+}
+
 async function acknowledge(route: Route, runId: string, status: 'queued' | 'running') {
   await route.fulfill({json: {
     run_id: runId, algorithm_id: 'sorting', status, result: null, error: null,
@@ -13,7 +19,7 @@ test('替换实验会取消迟到的任务，当前结果仍可播放', async ({
   await page.goto('/exhibits/sorting');
   const canvas = page.getByRole('region', {name: '实验画布'});
   await expect(canvas.getByRole('button', {name: '开始播放'})).toBeVisible();
-  const pending = Promise.withResolvers<Route>();
+  const pending = defer<Route>();
   const methods: string[] = [];
   await page.route(sortingRuns, route => {
     if (route.request().postDataJSON().seed === 43) pending.resolve(route);
@@ -47,8 +53,8 @@ test('切换学习内容会取消正在查询结果的对比任务', async ({pag
   await page.goto('/exhibits/sorting');
   const canvas = page.getByRole('region', {name: '实验画布'});
   await expect(canvas.getByRole('button', {name: '开始播放'})).toBeVisible();
-  const poll = Promise.withResolvers<Route>();
-  const cancelled = Promise.withResolvers<void>();
+  const poll = defer<Route>();
+  const cancelled = defer<void>();
   await page.route('**/api/exhibits/sorting/compare', route => acknowledge(route, 'pending-comparison', 'running'));
   await page.route('**/api/runs/pending-comparison', async route => {
     if (route.request().method() === 'GET') {
