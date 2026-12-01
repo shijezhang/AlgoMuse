@@ -9,7 +9,8 @@ from uuid import uuid4
 
 from .core import SCHEMA_VERSION, Exhibit, InputError, RunCancelled, RunLimit, Trace
 
-TERMINAL = {"completed", "failed", "cancelled"}
+logger = logging.getLogger(__name__)
+_TERMINAL = {"completed", "failed", "cancelled"}
 
 
 def execute(exhibit: Exhibit, params: dict, seed: int, run_id: str = "", cancel: Event | None = None) -> dict:
@@ -49,28 +50,31 @@ class Job:
 
 class JobStore:
     def __init__(self):
-        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="museum")
-        self.jobs: dict[str, Job] = {}
-        self.lock = Lock()
+        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="museum")
+        self._jobs: dict[str, Job] = {}
+        self._lock = Lock()
+        self._closed = False
 
     def submit(self, exhibit: Exhibit, configs: list[dict], seed: int) -> dict:
         validated = [exhibit.config(params) for params in configs]
-        with self.lock:
-            for key, job in list(self.jobs.items()):
+        with self._lock:
+            if self._closed:
+                raise RunLimit("实验服务正在停止。")
+            for key, job in list(self._jobs.items()):
                 if job.finished_at and monotonic() - job.finished_at > 1_800:
-                    del self.jobs[key]
-            if sum(job.status not in TERMINAL for job in self.jobs.values()) >= 6:
+                    del self._jobs[key]
+            if sum(job.status not in _TERMINAL for job in self._jobs.values()) >= 6:
                 raise RunLimit("实验队列已满，请等待已有实验结束。")
-            while len(self.jobs) >= 12:
-                finished = next(key for key, job in self.jobs.items() if job.status in TERMINAL)
-                del self.jobs[finished]
+            while len(self._jobs) >= 12:
+                finished = next(key for key, job in self._jobs.items() if job.status in _TERMINAL)
+                del self._jobs[finished]
             job = Job(uuid4().hex, exhibit.id)
-            self.jobs[job.id] = job
-            self.pool.submit(self._run, job, exhibit, validated, seed)
+            self._jobs[job.id] = job
+            self._pool.submit(self._run, job, exhibit, validated, seed)
             return job.public()
 
     def _run(self, job: Job, exhibit: Exhibit, configs: list[dict], seed: int) -> None:
-        with self.lock:
+        with self._lock:
             if job.cancel.is_set():
                 job.status, job.finished_at = "cancelled", monotonic()
                 return
@@ -82,22 +86,29 @@ class JobStore:
         except RunCancelled:
             status, result, error = "cancelled", None, None
         except (InputError, RunLimit) as exc:
-            code = "invalid_input" if isinstance(exc, InputError) else "run_limit"
-            status, result, error = "failed", None, {"code": code, "message": str(exc)}
+            status, result, error = "failed", None, {"code": exc.code, "message": str(exc)}
         except Exception:
-            logging.getLogger(__name__).exception("Experiment failed: %s", exhibit.id)
+            logger.exception("Experiment %s failed for exhibit %s", job.id, exhibit.id)
             status, result, error = "failed", None, {"code": "internal_error", "message": "实验计算遇到错误。"}
-        with self.lock:
+        with self._lock:
             if job.cancel.is_set():
                 status, result, error = "cancelled", None, None
             job.status, job.result, job.error = status, result, error
             job.finished_at = monotonic()
 
     def get(self, run_id: str, *, cancel: bool = False) -> dict | None:
-        with self.lock:
-            job = self.jobs.get(run_id)
+        with self._lock:
+            job = self._jobs.get(run_id)
             if not job:
                 return None
-            if cancel and job.status not in TERMINAL:
+            if cancel and job.status not in _TERMINAL:
                 job.cancel.set()
             return job.public()
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            for job in self._jobs.values():
+                if job.status not in _TERMINAL:
+                    job.cancel.set()
+        self._pool.shutdown(wait=True)

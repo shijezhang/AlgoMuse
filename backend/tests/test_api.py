@@ -1,15 +1,19 @@
 from time import sleep
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.exhibit_resources import CONTENT
 from app.main import app
 from app.registry import GALLERIES, REGISTRY
 
-client = TestClient(app)
+@pytest.fixture
+def client():
+    with TestClient(app) as session:
+        yield session
 
 
-def finish(job):
+def finish(client, job):
     for _ in range(150):
         result = client.get(f"/api/runs/{job['run_id']}").json()
         if result["status"] in {"completed", "failed", "cancelled"}:
@@ -18,7 +22,7 @@ def finish(job):
     raise AssertionError("experiment did not finish")
 
 
-def test_catalog_and_source():
+def test_catalog_and_source(client):
     health = client.get("/api/health").json()
     catalog = client.get("/api/catalog").json()
     assert catalog["galleries"] == GALLERIES
@@ -37,12 +41,12 @@ def test_catalog_and_source():
         assert response.json() == {"markdown": markdown, "source": REGISTRY[identifier].source()}
 
 
-def test_comparison_and_reported_validation():
+def test_comparison_and_reported_validation(client):
     response = client.post("/api/exhibits/sorting/compare", json={
         "variants": [{"method": "bubble"}, {"method": "merge"}], "seed": 11,
     })
     assert response.status_code == 202, response.text
-    comparison = finish(response.json())
+    comparison = finish(client, response.json())
     assert comparison["status"] == "completed", comparison
     runs = comparison["result"]["runs"]
     assert [r["params"]["method"] for r in runs] == ["bubble", "merge"]
@@ -58,9 +62,19 @@ def test_comparison_and_reported_validation():
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "completed"
     invalid = client.post("/api/exhibits/sorting/runs", json={"params": {"values": "word"}}).json()
-    assert finish(invalid)["error"]["code"] == "invalid_input"
+    assert finish(client, invalid)["error"]["code"] == "invalid_input"
 
 
-def test_request_bounds():
+def test_request_bounds(client):
     assert client.post("/api/exhibits/sorting/runs", content=b"x" * 300_001).status_code == 413
     assert client.post("/api/exhibits/sorting/runs", json={}, headers={"Origin": "https://example.com"}).status_code == 403
+
+
+def test_jobs_belong_to_the_running_app_lifespan():
+    with TestClient(app) as client:
+        started = client.post("/api/exhibits/sorting/runs", json={})
+        run_id = started.json()["run_id"]
+        assert finish(client, started.json())["status"] == "completed"
+
+    with TestClient(app) as restarted:
+        assert restarted.get(f"/api/runs/{run_id}").status_code == 404

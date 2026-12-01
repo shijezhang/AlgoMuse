@@ -5,8 +5,10 @@ from app.schemas import ErrorResponse
 
 
 def test_openapi_describes_previews_and_existing_error_responses():
-    client = TestClient(app)
-    schema = client.get("/openapi.json").json()
+    with TestClient(app) as client:
+        schema = client.get("/openapi.json").json()
+        invalid_host = client.get("/api/health", headers={"host": "example.invalid"})
+        invalid_seed = client.post("/api/exhibits/sorting/runs", json={"seed": -1})
     paths = schema["paths"]
     preview = paths["/api/previews"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert preview["type"] == "object"
@@ -26,9 +28,7 @@ def test_openapi_describes_previews_and_existing_error_responses():
             if "422" in operation["responses"]:
                 assert operation["responses"]["422"]["content"]["application/json"]["schema"] == error_ref
 
-    invalid_host = client.get("/api/health", headers={"host": "example.invalid"})
     assert invalid_host.status_code == 400
     assert invalid_host.headers["content-type"].startswith("text/plain")
-    invalid_seed = client.post("/api/exhibits/sorting/runs", json={"seed": -1})
     assert invalid_seed.status_code == 422
     assert ErrorResponse.model_validate(invalid_seed.json()).error.code == "invalid_request"

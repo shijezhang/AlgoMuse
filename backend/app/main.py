@@ -1,6 +1,9 @@
+from asyncio import to_thread
+from contextlib import asynccontextmanager
+from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
@@ -16,11 +19,25 @@ from .schemas import (
     Previews, RunRequest,
 )
 
-app = FastAPI(title="Algorithm Museum", version="1.0.0", responses={
+
+@asynccontextmanager
+async def lifespan(_app):
+    jobs = JobStore()
+    try:
+        yield {"jobs": jobs}
+    finally:
+        await to_thread(jobs.close)
+
+
+def request_jobs(request: Request) -> JobStore:
+    return request.state.jobs
+
+
+Jobs = Annotated[JobStore, Depends(request_jobs)]
+app = FastAPI(title="Algorithm Museum", version="1.0.0", lifespan=lifespan, responses={
     400: {"description": "Invalid Host header", "content": {"text/plain": {"schema": {"type": "string"}}}},
 })
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-jobs = JobStore()
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -98,12 +115,12 @@ async def request_error(_request, exc):
 
 @app.exception_handler(InputError)
 async def input_error(_request, exc):
-    return error(422, "invalid_input", str(exc))
+    return error(422, exc.code, str(exc))
 
 
 @app.exception_handler(RunLimit)
 async def run_limit(_request, exc):
-    return error(429, "run_limit", str(exc))
+    return error(429, exc.code, str(exc))
 
 
 def exhibit_or_404(exhibit_id: str) -> Exhibit:
@@ -140,18 +157,18 @@ def get_previews() -> Previews:
 
 @app.post("/api/exhibits/{exhibit_id}/runs", status_code=202, response_model=JobResponse,
           responses=error_responses(403, 404, 413, 422, 429))
-def start_run(exhibit_id: str, request: RunRequest) -> dict:
+def start_run(exhibit_id: str, request: RunRequest, jobs: Jobs) -> dict:
     return jobs.submit(exhibit_or_404(exhibit_id), [request.params], request.seed)
 
 
 @app.post("/api/exhibits/{exhibit_id}/compare", status_code=202, response_model=JobResponse,
           responses=error_responses(403, 404, 413, 422, 429))
-def compare(exhibit_id: str, request: CompareRequest) -> dict:
+def compare(exhibit_id: str, request: CompareRequest, jobs: Jobs) -> dict:
     return jobs.submit(exhibit_or_404(exhibit_id), request.variants, request.seed)
 
 
 @app.get("/api/runs/{run_id}", response_model=JobResponse, responses=error_responses(404, 422))
-def run_status(run_id: str) -> dict:
+def run_status(run_id: str, jobs: Jobs) -> dict:
     job = jobs.get(run_id)
     if job is None:
         raise HTTPException(404, "找不到该实验，记录可能已过期。")
@@ -159,7 +176,7 @@ def run_status(run_id: str) -> dict:
 
 
 @app.delete("/api/runs/{run_id}", response_model=JobResponse, responses=error_responses(403, 404, 422))
-def cancel_run(run_id: str) -> dict:
+def cancel_run(run_id: str, jobs: Jobs) -> dict:
     job = jobs.get(run_id, cancel=True)
     if job is None:
         raise HTTPException(404, "找不到该实验，记录可能已过期。")

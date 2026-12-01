@@ -12,6 +12,16 @@ from app.registry import REGISTRY
 from app.schemas import RunResponse
 
 
+def wait_for_status(store, job, status):
+    end = monotonic() + 2
+    while True:
+        current = store.get(job["run_id"])
+        if current["status"] == status:
+            return current
+        assert monotonic() < end, current
+        sleep(.003)
+
+
 @pytest.mark.parametrize("exhibit_id", list(REGISTRY))
 def test_default_run_and_presets_keep_finite_json_and_contiguous_steps(exhibit_id):
     exhibit = REGISTRY[exhibit_id]
@@ -71,11 +81,10 @@ def test_job_store_validates_each_variant_once_before_execution():
     with patch.object(Exhibit, "config", autospec=True, side_effect=Exhibit.config) as validate:
         try:
             job = store.submit(exhibit, configs, 42)
+            result = wait_for_status(store, job, "completed")
         finally:
-            store.pool.shutdown(wait=True, cancel_futures=False)
+            store.close()
 
-    result = store.get(job["run_id"])
-    assert result["status"] == "completed"
     assert [run["result"]["method"] for run in result["result"]["runs"]] == ["bubble", "merge"]
     assert [call.args for call in validate.call_args_list] == [(exhibit, config) for config in configs]
 
@@ -95,7 +104,7 @@ def test_job_store_cancels_running_and_queued_jobs_and_stays_bounded():
         exhibit = replace(REGISTRY["sorting"], run=simulate)
         running = store.submit(exhibit, [{}], 42)
         assert started.wait(1)
-        other = store.submit(exhibit, [{}], 42)
+        store.submit(exhibit, [{}], 42)
         queued = [store.submit(exhibit, [{}], 42) for _ in range(4)]
         assert queued[-1]["status"] == "queued"
         with pytest.raises(RunLimit):
@@ -103,13 +112,31 @@ def test_job_store_cancels_running_and_queued_jobs_and_stays_bounded():
         store.get(running["run_id"], cancel=True)
         store.get(queued[-1]["run_id"], cancel=True)
         release.set()
-        end = monotonic() + 2
-        while monotonic() < end:
-            if all(store.get(item["run_id"])["status"] == "cancelled" for item in (running, queued[-1])):
-                break
-            sleep(.003)
-        assert store.get(running["run_id"])["status"] == "cancelled"
-        assert store.get(queued[-1]["run_id"])["status"] == "cancelled"
+        wait_for_status(store, running, "cancelled")
+        wait_for_status(store, queued[-1], "cancelled")
     finally:
         release.set()
-        store.pool.shutdown(wait=True, cancel_futures=True)
+        store.close()
+
+
+def test_close_cancels_accepted_jobs_and_rejects_new_submissions():
+    started = Event()
+
+    def simulate(_params, trace):
+        started.set()
+        while True:
+            trace.check()
+            sleep(.002)
+
+    exhibit = replace(REGISTRY["sorting"], run=simulate)
+    store = JobStore()
+    try:
+        jobs = [store.submit(exhibit, [{}], 42) for _ in range(3)]
+        assert started.wait(1)
+        assert jobs[-1]["status"] == "queued"
+    finally:
+        store.close()
+
+    assert all(store.get(job["run_id"])["status"] == "cancelled" for job in jobs)
+    with pytest.raises(RunLimit, match="实验服务正在停止"):
+        store.submit(exhibit, [{}], 42)

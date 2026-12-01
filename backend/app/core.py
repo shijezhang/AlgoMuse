@@ -21,13 +21,15 @@ _RUN_DATA_LIMIT = 8_000_000
 class InputError(ValueError):
     """A user-correctable experiment configuration error."""
 
+    code = "invalid_input"
+
 
 class RunCancelled(Exception):
     pass
 
 
 class RunLimit(Exception):
-    pass
+    code = "run_limit"
 
 
 @dataclass(frozen=True)
