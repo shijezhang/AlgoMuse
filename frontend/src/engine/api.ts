@@ -30,20 +30,35 @@ export const api = {
   cancel: (jobId: string) => request<Job<unknown>>('/runs/' + jobId, {method: 'DELETE'}),
 };
 
+function pollDelay(signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, 100);
+    function abort() {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener('abort', abort, {once: true});
+  });
+}
+
 export async function waitForRun<T>(job: Job<T>, signal: AbortSignal, onStatus: (value: Job<T>['status']) => void): Promise<T> {
-  const cancel = () => { void api.cancel(job.run_id).catch(() => {}); };
-  if (signal.aborted) { cancel(); throw new DOMException('Run cancelled', 'AbortError'); }
-  signal.addEventListener('abort', cancel, {once: true});
+  let current = job;
   try {
-    let current = job;
+    signal.throwIfAborted();
     while (current.status === 'queued' || current.status === 'running') {
       onStatus(current.status);
-      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+      await pollDelay(signal);
       current = await api.job<T>(job.run_id, signal);
     }
     if (current.status === 'completed' && current.result) return current.result;
     throw new Error(current.error?.message || '实验已取消。');
   } finally {
-    signal.removeEventListener('abort', cancel);
+    if (current.status === 'queued' || current.status === 'running') {
+      void api.cancel(job.run_id).catch(() => {});
+    }
   }
 }

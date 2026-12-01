@@ -109,7 +109,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
           <button className="icon-button" aria-label={expanded?'退出画布放大':'放大画布'} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
         </div></div>
         <div className="experiment-status"><span className={`run-status ${ended&&!dirty?'completed':''}`} role="status">{busy || (error?'实验出错':dirty?'参数已修改':playing?'播放中':ended?'实验已完成':step>0?'已暂停':run?'就绪':'等待运行')}</span>
-          {frame && <span>{frame.phase}</span>}</div>
+          {frame && <span>{dirty ? '上次运行 · ' : ''}{frame.phase}</span>}</div>
         {error && <div className="notice error" role="alert">{error}</div>}
         {!!views.length ? <div className="canvas-content">
           {views.length>1 && <div className="visual-selection">
