@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { ChevronDown, ImagePlus, LocateFixed, Pencil, RotateCcw } from 'lucide-react';
 import { experimentSeed } from '../engine/openapi.generated';
@@ -57,19 +57,27 @@ function PointEditor({value,onChange}: {value:string;onChange:(value:string)=>vo
   </details>;
 }
 
-function ImageInput({onChange}: {onChange:(value:string)=>void}) {
+function ImageInput({value, onChange}: {value: string; onChange: (value: string) => void}) {
   const [error,setError] = useState('');
   const id = useId();
+  const selection = useRef(0);
+
+  // Replacing the matrix in the parameter editor invalidates a decode of its previous value.
+  useLayoutEffect(() => () => { selection.current += 1; }, [value]);
+
   async function load(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    const current = ++selection.current;
     event.target.value = '';
     setError('');
     if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size > 8_000_000) {
       setError('请选择不超过 8 MB 的 PNG、JPEG、WebP 或 GIF。'); return;
     }
+    let image: ImageBitmap | undefined;
     try {
-      const image = await createImageBitmap(file);
+      image = await createImageBitmap(file);
+      if (selection.current !== current) return;
       const scale = 16 / Math.max(image.width,image.height);
       const output = document.createElement('canvas');
       output.width = Math.max(1,Math.round(image.width*scale));
@@ -77,14 +85,17 @@ function ImageInput({onChange}: {onChange:(value:string)=>void}) {
       const context = output.getContext('2d');
       if (!context) throw new Error();
       context.drawImage(image,0,0,output.width,output.height);
-      image.close();
       const {data} = context.getImageData(0,0,output.width,output.height);
       const rows = Array.from({length:output.height},(_,row)=>Array.from({length:output.width},(_,col)=>{
         const i=(row*output.width+col)*4;
         return Number(((.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255).toFixed(3));
       }).join(' '));
       onChange(rows.join('\n'));
-    } catch { setError('图像无法解码。'); }
+    } catch {
+      if (selection.current === current) setError('图像无法解码。');
+    } finally {
+      image?.close();
+    }
   }
   return <div className="image-input"><label htmlFor={id} className="button secondary small"><ImagePlus size={15}/> 从本地图像读取</label><input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void load(e)}/>
     {error && <small role="alert">{error}</small>}</div>;
@@ -109,7 +120,7 @@ function Field({field,value,change}: {field:Parameter;value:ParamValue;change:(v
     <label htmlFor={id}>{field.label}</label>{input}<small>{field.help}</small>
     {field.kind==='grid' && <GridEditor value={String(value)} onChange={change}/>}
     {field.kind==='points' && <PointEditor value={String(value)} onChange={change}/>}
-    {field.kind==='image' && <ImageInput onChange={change}/>}
+    {field.kind==='image' && <ImageInput value={String(value)} onChange={change}/>}
   </div>;
 }
 

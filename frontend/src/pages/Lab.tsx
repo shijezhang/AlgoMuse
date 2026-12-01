@@ -21,11 +21,15 @@ const jobStatus = {
   running: '正在计算轨迹…',
 };
 
+type Draft = {params: Params; seed: number | string};
+
 function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const gallery = catalog.galleries.find(g=>g.id===detail.gallery);
   const saved = usePreferences.getState().experiments[detail.id];
-  const [params,setParams] = useState<Params>(()=>({...defaults(detail),...saved?.params}));
-  const [seed,setSeed] = useState<number|string>(saved?.seed ?? experimentSeed.default);
+  const [{params, seed}, setDraft] = useState<Draft>(() => ({
+    params: {...defaults(detail), ...saved?.params},
+    seed: saved?.seed ?? experimentSeed.default,
+  }));
   const [run,setRun] = useState<Run|null>(null);
   const [step,setStep] = useState(0);
   const [playing,setPlaying] = useState(false);
@@ -76,9 +80,9 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
     return ()=>window.clearTimeout(timer);
   },[playing,ended,speed,step,events.length]);
 
-  function update(next:Params,nextSeed:number|string=seed) {
+  function updateDraft(edit: (current: Draft) => Draft) {
     cancel(); clearError();
-    setParams(next);setSeed(nextSeed);setDirty(true);setPlaying(false);
+    setDraft(edit); setDirty(true); setPlaying(false);
   }
 
   function start() {
@@ -135,8 +139,11 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
         </div>
       </section>
       {!expanded && <aside className="lab-settings">
-        <Parameters detail={detail} params={params} seed={seed} setParam={(key:string,value:ParamValue)=>update({...params,[key]:value})}
-          setSeed={next=>update(params,next)} preset={name=>update({...defaults(detail),...detail.presets[name]})} reset={()=>update(defaults(detail),42)}/>
+        <Parameters detail={detail} params={params} seed={seed}
+          setParam={(key: string, value: ParamValue) => updateDraft(current => ({...current, params: {...current.params, [key]: value}}))}
+          setSeed={next => updateDraft(current => ({...current, seed: next}))}
+          preset={name => updateDraft(current => ({...current, params: {...defaults(detail), ...detail.presets[name]}}))}
+          reset={() => updateDraft(() => ({params: defaults(detail), seed: experimentSeed.default}))}/>
         <div className="metric-panel"><div className="panel-header"><h2>实时指标</h2></div>
           {metricEntries.length ? <dl>{metricEntries.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{show(value)}</dd></div>)}</dl> : <p className="empty-inline">运行后显示计算指标。</p>}
         </div>
