@@ -2,7 +2,8 @@ from time import sleep
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import CONTENT, app
+from app.registry import GALLERIES, REGISTRY
 
 client = TestClient(app)
 
@@ -19,15 +20,20 @@ def finish(job):
 def test_catalog_and_source():
     health = client.get("/api/health").json()
     catalog = client.get("/api/catalog").json()
-    assert len(catalog["galleries"]) == 6
-    assert health["exhibit_count"] == len(catalog["exhibits"]) == 20
+    assert catalog["galleries"] == GALLERIES
+    assert health["exhibit_count"] == len(catalog["exhibits"]) == len(REGISTRY)
+    assert {exhibit["id"] for exhibit in catalog["exhibits"]} == set(REGISTRY)
     previews = client.get("/api/previews").json()
+    assert set(previews) == set(REGISTRY)
     for exhibit in catalog["exhibits"]:
         identifier = exhibit["id"]
         assert previews[identifier][0]["kind"] == exhibit["preview"]
         assert client.get(f"/api/exhibits/{identifier}").json()["params"]
-        knowledge = client.get(f"/api/exhibits/{identifier}/knowledge").json()
-        assert knowledge["markdown"].strip() and knowledge["source"]["text"].strip()
+        response = client.get(f"/api/exhibits/{identifier}/knowledge")
+        assert response.status_code == 200, response.text
+        markdown = (CONTENT / f"{identifier}.md").read_text(encoding="utf-8")
+        assert markdown.strip(), identifier
+        assert response.json() == {"markdown": markdown, "source": REGISTRY[identifier].source()}
 
 
 def test_comparison_and_reported_validation():

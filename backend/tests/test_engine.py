@@ -1,3 +1,4 @@
+import ast
 from dataclasses import replace
 from threading import Event
 from time import monotonic, sleep
@@ -13,6 +14,12 @@ from app.registry import REGISTRY
 @pytest.mark.parametrize("exhibit_id", list(REGISTRY))
 def test_default_run_and_presets_keep_finite_json_and_contiguous_steps(exhibit_id):
     exhibit = REGISTRY[exhibit_id]
+    source = exhibit.source()
+    emit_lines = {
+        node.lineno
+        for node in ast.walk(ast.parse(source["text"]))
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "emit"
+    }
     for index, params in enumerate(({}, *exhibit.presets.values())):
         run = execute(exhibit, params, 42, "contract")
         events = run["events"]
@@ -22,7 +29,11 @@ def test_default_run_and_presets_keep_finite_json_and_contiguous_steps(exhibit_i
         assert kinds
         if index == 0:
             assert exhibit.preview in kinds
-        assert all(evt["code_reference"]["line"] > 0 and evt["explanation"] for evt in events)
+        for event in events:
+            assert event["explanation"]
+            reference = event["code_reference"]
+            assert reference["file"] == source["file"]
+            assert reference["line"] in emit_lines
         assert run["result"]["metrics"]
 
 

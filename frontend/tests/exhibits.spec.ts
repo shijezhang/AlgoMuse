@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 
-const exhibits = [
-  'sorting','graph-search','dynamic-programming','gradient-descent','k-means','decision-tree','pca','mlp','cnn','rnn',
-  'bpe','self-attention','transformer','kv-cache','sft','ppo','dpo','grpo','rag','agent-loop',
-];
+// The backend contract tests require one Markdown file per registered exhibit.
+const exhibits = readdirSync(new URL('../../content/exhibits/', import.meta.url), {withFileTypes: true})
+  .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+  .map(entry => entry.name.slice(0, -'.md'.length))
+  .sort();
 
 for (const id of exhibits) {
   test(`${id} · 默认实验、时间轴、更新参数、Trace 和源码`, async ({page}) => {
