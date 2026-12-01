@@ -21,6 +21,17 @@ def test_gallery_roadmaps_only_reference_distinct_exhibits_in_the_same_gallery()
         assert set(roadmap) <= members, gallery["id"]
 
 
+def test_exhibit_metadata_does_not_expose_registration_containers():
+    exhibit = replace(REGISTRY["sorting"], tags=["tag"], presets={"short": {"method": "bubble"}})
+    summary = exhibit.metadata()
+    detail = exhibit.metadata(detail=True)
+    summary["tags"].clear()
+    detail["presets"]["short"]["method"] = "merge"
+
+    assert exhibit.metadata()["tags"] == ["tag"]
+    assert exhibit.metadata(detail=True)["presets"] == {"short": {"method": "bubble"}}
+
+
 def test_preview_cache_keeps_the_entire_catalog_when_it_grows(monkeypatch):
     exhibit = REGISTRY["sorting"]
     registry = {f"sort-{index}": replace(exhibit, id=f"sort-{index}") for index in range(26)}

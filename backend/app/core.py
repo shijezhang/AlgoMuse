@@ -74,7 +74,7 @@ class Exhibit:
     tags: list[str]
     params: list[Param]
     run: Callable[[dict[str, ParamValue], Trace], dict[str, Any]]
-    presets: dict[str, dict[str, Any]] = field(default_factory=dict)
+    presets: dict[str, dict[str, ParamValue]] = field(default_factory=dict)
     compare_key: str | None = None
     preview: str = "line"
     preview_frame_limit: Callable[[int], int] | None = None
@@ -87,11 +87,13 @@ class Exhibit:
 
     def metadata(self, detail: bool = False) -> dict[str, Any]:
         output = {key: getattr(self, key) for key in (
-            "id", "gallery", "title", "english", "description", "difficulty", "tags", "preview"
+            "id", "gallery", "title", "english", "description", "difficulty", "preview"
         )}
+        output["tags"] = self.tags.copy()
         if detail:
             output.update(
-                params=[asdict(p) for p in self.params], presets=self.presets,
+                params=[asdict(p) for p in self.params],
+                presets={name: params.copy() for name, params in self.presets.items()},
                 compare_key=self.compare_key,
             )
         return output
