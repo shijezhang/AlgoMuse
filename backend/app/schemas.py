@@ -1,14 +1,17 @@
 """API response schemas. Exhibit-specific tensor states remain open JSON objects."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, with_config
+
+from .view_schema import TraceState, View
 
 
 DEFAULT_SEED = 42
 Seed = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
 ParamValue = str | int | float | bool
-Previews = dict[str, list[dict[str, Any]]]
+Metrics = dict[str, ParamValue | None]
+Previews = dict[str, list[View]]
 
 
 class RunRequest(BaseModel):
@@ -92,10 +95,15 @@ class TraceEvent(BaseModel):
     step: int
     phase: str
     event_type: str
-    state: dict[str, Any]
-    metrics: dict[str, Any]
+    state: TraceState
+    metrics: Metrics
     explanation: str
     code_reference: CodeReference
+
+
+@with_config(ConfigDict(extra="allow"))
+class RunResult(TypedDict):
+    metrics: NotRequired[Metrics]
 
 
 class RunResponse(BaseModel):
@@ -105,7 +113,7 @@ class RunResponse(BaseModel):
     seed: int
     params: dict[str, ParamValue]
     events: list[TraceEvent]
-    result: dict[str, Any]
+    result: RunResult
     elapsed_ms: float
 
 

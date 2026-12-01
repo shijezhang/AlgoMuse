@@ -9,6 +9,7 @@ import pytest
 from app.core import Exhibit, RunLimit, Trace
 from app.engine import JobStore, execute
 from app.registry import REGISTRY
+from app.schemas import RunResponse
 
 
 @pytest.mark.parametrize("exhibit_id", list(REGISTRY))
@@ -22,6 +23,7 @@ def test_default_run_and_presets_keep_finite_json_and_contiguous_steps(exhibit_i
     }
     for index, params in enumerate(({}, *exhibit.presets.values())):
         run = execute(exhibit, params, 42, "contract")
+        assert RunResponse.model_validate(run).model_dump(mode="json") == run
         events = run["events"]
         assert run["run_id"] == "contract"
         assert [frame["step"] for frame in events] == list(range(len(events)))

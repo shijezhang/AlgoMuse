@@ -7,7 +7,8 @@ APP = Path(__file__).resolve().parents[1] / "app"
 APPLICATION_IMPORTS = {
     "app.core": set(),
     "app.engine": {"app.core"},
-    "app.schemas": set(),
+    "app.view_schema": set(),
+    "app.schemas": {"app.view_schema"},
     "app.registry": {"app.core", "app.algorithms"},
     "app.main": {"app.core", "app.engine", "app.registry", "app.schemas"},
 }
@@ -54,7 +55,7 @@ def test_server_dependency_direction():
             target_root = target.split(".", 1)[0]
             if target_root == "app" and target not in allowed:
                 violations.append(f"{path.relative_to(APP.parent)}:{line} {module} imports {target}")
-            if target_root in HTTP_FRAMEWORKS and module not in {"app.main", "app.schemas"}:
+            if target_root in HTTP_FRAMEWORKS and module not in {"app.main", "app.schemas", "app.view_schema"}:
                 violations.append(f"{path.relative_to(APP.parent)}:{line} {module} imports {target}")
 
     assert not violations, "Forbidden application dependencies:\n" + "\n".join(violations)

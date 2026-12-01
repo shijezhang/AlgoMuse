@@ -1,4 +1,4 @@
-import type { Catalog, CompareRequest, Comparison, Detail, ErrorResponse, Job, Knowledge, Params, Run, RunRequest, View } from './types';
+import type { Catalog, CompareRequest, Comparison, Detail, ErrorResponse, Job, Knowledge, Params, Previews, Run, RunRequest } from './types';
 
 export type PendingJobStatus = Extract<Job<unknown>['status'], 'queued' | 'running'>;
 export type JobOptions = { signal: AbortSignal; onStatus: (value: PendingJobStatus) => void };
@@ -50,7 +50,7 @@ export const api = {
   catalog: () => request<Catalog>('/catalog'),
   detail: (id: string) => request<Detail>('/exhibits/' + id),
   knowledge: (id: string) => request<Knowledge>(`/exhibits/${id}/knowledge`),
-  previews: () => request<Record<string, View[]>>('/previews'),
+  previews: () => request<Previews>('/previews'),
   run: (id: string, params: Params, seed: number, options: JobOptions) =>
     submitJob<Run>(`/exhibits/${id}/runs`, {params, seed} satisfies RunRequest, options),
   compare: (id: string, variants: Params[], seed: number, options: JobOptions) =>

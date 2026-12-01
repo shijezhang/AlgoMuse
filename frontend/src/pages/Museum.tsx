@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom';
 import { ArrowDown, Bookmark, Boxes, ChevronRight, Clock3, FlaskConical, LibraryBig, Play, Search, SquareTerminal } from 'lucide-react';
 import { galleryIcons } from '../components/Shell';
 import { api } from '../engine/api';
+import { experimentSeed } from '../engine/openapi.generated';
 import { usePreferences } from '../engine/store';
-import type { Exhibit, Catalog, Gallery, View } from '../engine/types';
+import type { Exhibit, Catalog, Gallery, Previews, View } from '../engine/types';
 import { Visualization } from '../visualizations/Views';
 
 export function usePreviews() {
@@ -28,7 +29,7 @@ function ExhibitCard({item,visual,accent}: {item: Exhibit;visual?: View;accent?:
   </article>;
 }
 
-function ExhibitCards({catalog,items,previews}: {catalog:Catalog;items:Exhibit[];previews?:Record<string,View[]>}) {
+function ExhibitCards({catalog,items,previews}: {catalog:Catalog;items:Exhibit[];previews?:Previews}) {
   return <div className="exhibit-cards">{items.map(item=><ExhibitCard key={item.id} item={item} visual={previews?.[item.id]?.[0]} accent={catalog.galleries.find(g=>g.id===item.gallery)?.accent}/>)}</div>;
 }
 
@@ -61,7 +62,7 @@ export function Home({catalog}: {catalog:Catalog}) {
       <Link to="/exhibits/sorting" className="hero-figure" aria-label="打开快速排序实验">
         <div className="figure-toolbar"><span><span className="figure-status"/> 排序算法对比</span><span className="mono">QUICKSORT</span></div>
         <div className="figure-plot">{sort ? <Visualization data={sort} compact/> : <div className="figure-loading">{previewQuery.error?'暂时无法读取排序预览':'正在读取排序预览…'}</div>}</div>
-        <div className="figure-footer"><span>默认实验 · 真实计算快照</span><span className="mono">SEED 42</span></div>
+        <div className="figure-footer"><span>默认实验 · 真实计算快照</span><span className="mono">SEED {experimentSeed.default}</span></div>
       </Link>
     </section>
     <section id="galleries" className="home-section">

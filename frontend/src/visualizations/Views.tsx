@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Copy } from 'lucide-react';
 import type { Bars, Cells, Flow, Grid, Line, Matrix, Pair, Scatter, Tokens, Tree, View } from '../engine/types';
 
@@ -237,7 +237,7 @@ function PlainText({text,compact}: {text:string;compact:boolean}) {
   </div>;
 }
 
-export function Visualization({data,compact=false}: {data:View;compact?:boolean}) {
+export function Visualization({data,compact=false}: {data:View;compact?:boolean}): ReactElement {
   switch (data.kind) {
     case 'bars': return <BarChart data={data} compact={compact}/>;
     case 'matrix': return <Heatmap data={data} compact={compact}/>;

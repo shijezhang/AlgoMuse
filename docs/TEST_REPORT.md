@@ -45,3 +45,4 @@ Starlette 测试客户端对 HTTPX 输出一条弃用提示，运行服务与测
 - 对 PPO、GRPO 与 DPO 使用两个固定种子执行 24 次默认与预设实验。与基线相比，排除耗时和源码位置行号后，结果及完整轨迹相同。
 - Chromium 新增两项取消回归，覆盖取消后才收到任务 ID，以及切换内容页签后取消正在查询的比较。使用 18030 和 15183 的独立端口运行图搜索通过。
 - 临时违规导入触发了 Python 展品边界、TypeScript 反向依赖与循环检查，探针已删除。GitHub Actions 使用同一个 `scripts/test`，远程工作流待分支发布后运行。
+- 引入 OpenAPI 生成后重新运行 `scripts/setup --with-browser` 和 `scripts/test`，192 项 pytest、28 项 Chromium、生成物校验、依赖检查及生产构建通过。对照基线比较 63 份真实 API 响应，排除动态任务 ID、计时及源码元数据后一致。每个展品的默认参数与预设同时检查 Trace 序列化往返。

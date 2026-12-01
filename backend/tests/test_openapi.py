@@ -11,6 +11,9 @@ def test_openapi_describes_previews_and_existing_error_responses():
     preview = paths["/api/previews"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert preview["type"] == "object"
     assert preview["additionalProperties"]["type"] == "array"
+    view = preview["additionalProperties"]["items"]
+    assert view["discriminator"]["propertyName"] == "kind"
+    assert view == schema["components"]["schemas"]["TraceState"]["properties"]["views"]["items"]
 
     error_ref = {"$ref": "#/components/schemas/ErrorResponse"}
     for path in ("/api/exhibits/{exhibit_id}/runs", "/api/exhibits/{exhibit_id}/compare"):

@@ -142,6 +142,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Bars */
+        Bars: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "bars";
+            /** Values */
+            values: (number)[];
+            /** Labels */
+            labels?: string[];
+            /** Active */
+            active?: number[];
+            /** Done */
+            done?: number[];
+        } & {
+            [key: string]: unknown;
+        };
         /** CatalogResponse */
         CatalogResponse: {
             /** Galleries */
@@ -172,6 +192,16 @@ export interface components {
         ComparisonResponse: {
             /** Runs */
             runs: components["schemas"]["RunResponse"][];
+        };
+        /** Contour */
+        Contour: {
+            /** Path */
+            path: [
+                number,
+                number
+            ][];
+        } & {
+            [key: string]: unknown;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -232,6 +262,31 @@ export interface components {
             /** Preview */
             preview: string;
         };
+        /** Flow */
+        Flow: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "flow";
+            /** Items */
+            items: components["schemas"]["FlowItem"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** FlowItem */
+        FlowItem: {
+            /** Label */
+            label: string;
+            /** Detail */
+            detail?: string | null;
+            /** Active */
+            active?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
         /** GallerySummary */
         GallerySummary: {
             /** Id */
@@ -248,6 +303,22 @@ export interface components {
             description: string;
             /** Roadmap */
             roadmap: string[];
+        };
+        /** Grid */
+        Grid: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "grid";
+            /** Cells */
+            cells: string[][];
+            /** Weights */
+            weights?: (number | null)[][];
+        } & {
+            [key: string]: unknown;
         };
         /** Health */
         Health: {
@@ -281,6 +352,56 @@ export interface components {
             /** Markdown */
             markdown: string;
             source: components["schemas"]["SourceFile"];
+        };
+        /** Line */
+        Line: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "line";
+            /** Series */
+            series: components["schemas"]["Series"][];
+            /** Xlabel */
+            xLabel?: string;
+            /** Ylabel */
+            yLabel?: string;
+            /** Contours */
+            contours?: components["schemas"]["Contour"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** Matrix */
+        Matrix: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "matrix";
+            /** Values */
+            values: (number | string | boolean | null)[][];
+            /** Rows */
+            rows?: string[];
+            /** Columns */
+            columns?: string[];
+            /** Active */
+            active?: [
+                number,
+                number
+            ][];
+            /** Selectable */
+            selectable?: boolean;
+            /**
+             * Scale
+             * @enum {string}
+             */
+            scale?: "probability" | "diverging";
+        } & {
+            [key: string]: unknown;
         };
         /** ParameterSchema */
         ParameterSchema: {
@@ -333,12 +454,87 @@ export interface components {
             };
             /** Events */
             events: components["schemas"]["TraceEvent"][];
-            /** Result */
-            result: {
-                [key: string]: unknown;
-            };
+            result: components["schemas"]["RunResult"];
             /** Elapsed Ms */
             elapsed_ms: number;
+        };
+        /** RunResult */
+        RunResult: {
+            /** Metrics */
+            metrics?: {
+                [key: string]: string | number | boolean | null;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** Scatter */
+        Scatter: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "scatter";
+            /** Points */
+            points: components["schemas"]["ScatterPoint"][];
+            /** Lines */
+            lines?: components["schemas"]["Series"][];
+            /** Regions */
+            regions?: components["schemas"]["ScatterRegion"][];
+            /** Domain */
+            domain?: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Equalaspect */
+            equalAspect?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ScatterPoint */
+        ScatterPoint: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Group */
+            group?: number;
+            /** Label */
+            label?: string;
+            /** Shape */
+            shape?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ScatterRegion */
+        ScatterRegion: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Group */
+            group: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Series */
+        Series: {
+            /** Name */
+            name: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+        } & {
+            [key: string]: unknown;
         };
         /** SourceFile */
         SourceFile: {
@@ -346,6 +542,63 @@ export interface components {
             file: string;
             /** Text */
             text: string;
+        };
+        /** Table */
+        Table: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "table";
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: (number | string | boolean | null)[][];
+            /** Active */
+            active?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** TextVisual */
+        TextVisual: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Text */
+            text: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Token */
+        Token: {
+            /** Text */
+            text: string;
+            /** Id */
+            id?: number | string;
+            /** Active */
+            active?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** Tokens */
+        Tokens: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tokens";
+            /** Items */
+            items: components["schemas"]["Token"][];
+        } & {
+            [key: string]: unknown;
         };
         /** TraceEvent */
         TraceEvent: {
@@ -355,17 +608,63 @@ export interface components {
             phase: string;
             /** Event Type */
             event_type: string;
-            /** State */
-            state: {
-                [key: string]: unknown;
-            };
+            state: components["schemas"]["TraceState"];
             /** Metrics */
             metrics: {
-                [key: string]: unknown;
+                [key: string]: string | number | boolean | null;
             };
             /** Explanation */
             explanation: string;
             code_reference: components["schemas"]["CodeReference"];
+        };
+        /** TraceState */
+        TraceState: {
+            /** Views */
+            views?: (components["schemas"]["Bars"] | components["schemas"]["Matrix"] | components["schemas"]["Line"] | components["schemas"]["Scatter"] | components["schemas"]["Grid"] | components["schemas"]["Tree"] | components["schemas"]["Tokens"] | components["schemas"]["Table"] | components["schemas"]["Flow"] | components["schemas"]["TextVisual"])[];
+        } & {
+            [key: string]: unknown;
+        };
+        /** Tree */
+        Tree: {
+            /** Title */
+            title: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tree";
+            /** Nodes */
+            nodes: components["schemas"]["TreeNode"][];
+            /** Edges */
+            edges: components["schemas"]["TreeEdge"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** TreeEdge */
+        TreeEdge: {
+            /** From */
+            from: string;
+            /** To */
+            to: string;
+            /** Label */
+            label?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** TreeNode */
+        TreeNode: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Detail */
+            detail?: string;
+            /** Active */
+            active?: boolean;
+            /** Level */
+            level?: number;
+        } & {
+            [key: string]: unknown;
         };
     };
     responses: never;
@@ -548,9 +847,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: {
-                            [key: string]: unknown;
-                        }[];
+                        [key: string]: (components["schemas"]["Bars"] | components["schemas"]["Matrix"] | components["schemas"]["Line"] | components["schemas"]["Scatter"] | components["schemas"]["Grid"] | components["schemas"]["Tree"] | components["schemas"]["Tokens"] | components["schemas"]["Table"] | components["schemas"]["Flow"] | components["schemas"]["TextVisual"])[];
                     };
                 };
             };
