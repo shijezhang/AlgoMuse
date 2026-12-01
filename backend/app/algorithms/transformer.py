@@ -79,7 +79,7 @@ def activation_stage(trace, label, description, tensors, visuals=None):
         "shapes": shapes, **tensors,
         "views": [view("table", "张量形状", columns=["张量", "形状"], rows=list(shapes.items())),
                   *(visuals if visuals is not None else [mat(name, tensor) for name, tensor in tensors.items()])],
-    }, {"当前张量数": len(shapes)}, event_type="module")
+    }, {"当前张量数": len(shapes)}, event_type="module", caller_depth=2)
 
 
 def forward(model, tokens, ops, previous=None, trace=None):
@@ -122,7 +122,7 @@ def forward(model, tokens, ops, previous=None, trace=None):
         if trace:
             activation_stage(trace, prefix + " · 因果注意力", "分头计算缩放点积，屏蔽未来位置并按行归一化。",
                              {"Q": query, "K": key, "V": value, "Attention 输出": mixed},
-                             [*[mat(f"Head {i+1} · 权重", w, scale="probability", selectable=True)
+                             [*[mat(f"Head {i+1} · 权重", w, scale="probability", selectable=True, masked=mask, rowLabel="Query", columnLabel="Key")
                                 for i, w in enumerate(weights)], mat("Attention 输出", mixed)])
         after_attention = x + mixed
         activation_stage(trace, prefix + " · Attention 残差", "把注意力输出加回该层输入。",
@@ -220,7 +220,7 @@ def run_cache(params, trace):
     context = prompt.copy()
     generated, measurements = [], []
     cache_logits, full_logits = [], []
-    curves = [[], []]
+    curves = [[], [], []]
     for index in range(params["generation"]):
         trace.check()
         without = baseline.compute(model, context)
@@ -241,6 +241,7 @@ def run_cache(params, trace):
         measurements.append(metrics)
         curves[0].append([index, baseline.ops.macs])
         curves[1].append([index, cached.ops.macs])
+        curves[2].append([index, cached.bytes])
         keys, values = cached.cache[0]
         trace.emit(phase, "首次为整个 Prompt 计算 K/V。" if index == 0 else
                    "有缓存路径只投影新 Token，再追加其 K/V；无缓存路径重新计算完整上下文。", {
@@ -249,6 +250,8 @@ def run_cache(params, trace):
             "views": [
                 view("line", "两条路径 · 累积矩阵乘法 MAC", xLabel="生成步", yLabel="MAC",
                      series=[{"name": "无缓存", "points": curves[0]}, {"name": "有缓存", "points": curves[1]}]),
+                view("line", "K/V 缓存占用", xLabel="生成步", yLabel="字节",
+                     series=[{"name": "K/V 缓冲区", "points": curves[2]}]),
                 view("flow", "自回归执行", items=[
                     {"label": "Prefill", "detail": f"{len(prompt)} 个 Prompt Token", "active": index == 0},
                     {"label": "KV Cache", "detail": f"复用 {cache_len-1 if index else 0} 个位置", "active": index>0},
@@ -257,7 +260,7 @@ def run_cache(params, trace):
                 mat("第 1 层 · 缓存 K", keys), mat("第 1 层 · 缓存 V", values),
                 view("bars", "下一 Token 概率", values=prob, active=[cache_token]),
             ],
-        }, metrics)
+        }, metrics, event_type="prefill" if index == 0 else "decode")
         context.append(token)
     metrics = {**measurements[-1],
                "全程 Logits 最大绝对差": max(row["Logits 最大绝对差"] for row in measurements),

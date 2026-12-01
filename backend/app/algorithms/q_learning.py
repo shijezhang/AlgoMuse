@@ -78,6 +78,11 @@ def run(params, trace):
             {"name": "成功率", "points": list(zip(range(1,len(success_rate)+1), success_rate))},
         ])
 
+    def total_curve():
+        return view("line", "训练累计回报", xLabel="回合", yLabel="总回报", series=[
+            {"name": "累计 Reward", "points": list(zip(range(1,len(cumulative)+1), cumulative))},
+        ])
+
     trace.emit("初始化 GridWorld", "Q-Table 从零开始。合法移动、撞墙、到达终点的奖励可以分别调整。", {
         "start": start, "goal": goal, "views": [board(start), q_table()],
     }, {"训练回合": 0})
@@ -140,7 +145,7 @@ def run(params, trace):
     metrics = {"训练回合": episodes, "累计 Reward": cumulative[-1], "累计成功率": success_rate[-1],
                "最近 20 回合平均回报": rolling[-1], "贪心评估到达终点": terminal, "贪心评估回报": rollout_reward}
     trace.emit("贪心策略评估", "冻结学习结果，从起点按最大 Q 选择动作，直到抵达终点或用完同一回合步数。", {
-        "route": route, "views": [training(), summary(), board(state, set(route)), q_table()],
+        "route": route, "views": [training(), summary(), total_curve(), board(state, set(route)), q_table()],
     }, metrics, event_type="complete")
     return {"q_table": q, "returns": returns, "successes": successes, "first_updates": updates,
             "evaluation_route": route, "metrics": metrics}

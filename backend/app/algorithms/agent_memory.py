@@ -94,7 +94,7 @@ def run(params, trace):
             memory_view("长期记忆", long), memory_view("短期记忆", short),
             view("table", "写入与淘汰日志", columns=["时刻", "动作", "键"],
                  rows=[[item["tick"], item["operation"], item["key"]] for item in audit]),
-        ]}, {"短期条数": len(short), "长期条数": len(long)}, event_type="memory_event")
+        ]}, {"短期条数": len(short), "长期条数": len(long)}, event_type="memory_event", caller_depth=2)
 
     def remove_expired(now):
         for entry in expire(short, now):

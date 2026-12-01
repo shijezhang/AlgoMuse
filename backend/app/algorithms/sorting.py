@@ -31,7 +31,7 @@ class SortSteps:
             "values": self.values,
             **detail,
             "views": [view("bars", "当前数组", values=self.values, active=list(indices), done=list(done))],
-        }, self.counts, event_type="complete" if phase == "已排序" else event_type)
+        }, self.counts, event_type=event_type, caller_depth=2)
 
     def compare(self, left, right, indices, **detail):
         self.counts["比较次数"] += 1
@@ -175,7 +175,7 @@ def run(params, trace):
     implementations = {"bubble": bubble, "insertion": insertion, "merge": merge, "quick": quick, "heap": heap}
     implementations[method](steps)
     best, average, worst, space, stability = COMPLEXITY[method]
-    steps.show("已排序", "排序结束，可回放比较与写入操作。")
+    steps.show("已排序", "排序结束，可回放比较与写入操作。", event_type="complete")
     metrics = {
         **steps.counts,
         "步骤数": len(trace.events),

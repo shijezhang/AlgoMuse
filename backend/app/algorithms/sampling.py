@@ -12,7 +12,7 @@ STRATEGIES = {"greedy": "Greedy", "temperature": "Temperature", "top_k": "Top-K"
 def distribution(logits, method, temperature, k, p):
     raw = softmax(logits)
     scaled = raw if method == "greedy" else softmax(logits / temperature)
-    order = np.argsort(-scaled, kind="stable")
+    order = np.argsort(-logits, kind="stable")
     if method == "greedy":
         selected = order[:1]
     elif method == "top_k":

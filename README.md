@@ -1,6 +1,6 @@
 # Algorithm Museum · 算法博物馆
 
-运行真实算法，逐步检查计算过程。六大展馆提供 20 个交互实验，涵盖经典算法、机器学习、深度学习、大语言模型、模型后训练和 AI Agent。每个展品包含参数、播放时间轴、轨迹、指标、中文知识和当前运行所用的 Python 源码。
+运行真实算法，逐步检查计算过程。六大展馆提供 26 个交互实验，涵盖经典算法、机器学习、深度学习、大语言模型、模型后训练和 AI Agent。每个展品包含参数、播放时间轴、轨迹、指标、中文知识和当前运行所用的 Python 源码。
 
 ## 本地运行
 
@@ -15,16 +15,20 @@
 
 ## 使用实验室
 
-按 Cmd/Ctrl + K 搜索展品。进入实验室后，默认配置会生成初始快照。修改参数或选择预设后点击「运行实验」，可暂停、单步或拖动时间轴。使用「实验对比」在同一随机种子和其余相同参数下运行两至三组实验。实验参数在成功运行后保存，主题、收藏与最近访问保存在浏览器。
+按 Cmd/Ctrl + K 搜索展品。进入实验室后，修改参数或选择预设，再点击「运行实验」。支持暂停、单步、拖动时间轴和按真实关键事件跳转。用「放大画布」展开图表，并将缩放比例调至 200% 阅读大矩阵。Escape 可退出放大。
+
+在展品的「实验快照」里命名并保存当前配置与结果摘要。首页的「实验快照」可查看、恢复或删除历史实验。恢复时用原输入、参数和随机种子重新计算。「实验对比」支持在其余条件一致时调整单个参数。带对比入口的展品也可选择两份命名快照，以一个共同种子比较整组配置。
+
+在「学习路径」里按顺序学习并勾选已学展品。详情页的「相关算法与学习顺序」提供前置与进阶入口。学习进度、主题、收藏和快照保存在当前浏览器。
 
 | 展馆 | 展品 |
 | --- | --- |
 | 经典算法 | 排序算法对比、图搜索、动态规划 |
-| 机器学习 | 梯度下降、K-Means、决策树、PCA |
-| 深度学习 | MLP 与反向传播、CNN 卷积、RNN |
-| 大语言模型 | BPE、Self-Attention、Transformer、KV Cache |
-| 模型后训练 | SFT、PPO、DPO、GRPO |
-| AI Agent | RAG、Agent 执行与决策 |
+| 机器学习 | 梯度下降、K-Means、决策树、PCA、SVM |
+| 深度学习 | MLP 与反向传播、CNN 卷积、RNN、归一化机制 |
+| 大语言模型 | BPE、Self-Attention、Transformer、RoPE、KV Cache、LLM 推理采样 |
+| 模型后训练 | SFT、Q-Learning、PPO、DPO、GRPO |
+| AI Agent | RAG、Agent 记忆、Agent 执行与决策 |
 
 ## 开发和验证
 
@@ -39,5 +43,5 @@
 前端位于 `frontend`，后端及算法位于 `backend`，学习内容位于 `content/exhibits`。主要依赖由 `frontend/package-lock.json` 和 `backend/uv.lock` 锁定。
 
 - [产品需求](docs/PRD.md)、[技术设计](docs/TECHNICAL_DESIGN.md)、[视觉规范](docs/DESIGN_SYSTEM.md)
-- [新增展品指南](docs/ALGORITHM_SPEC.md)、[开发计划](docs/DEVELOPMENT_PLAN.md)、[开发进度](docs/DEVELOPMENT_PROGRESS.md)
-- [测试报告](docs/TEST_REPORT.md)、[已知限制](docs/LIMITATIONS.md)
+- [新增展品指南](docs/ALGORITHM_SPEC.md)、[V2.0 开发计划](docs/V2.0_DEVELOPMENT_PLAN.md)、[开发进度](docs/DEVELOPMENT_PROGRESS.md)
+- [测试报告](docs/TEST_REPORT.md)、[已知限制](docs/LIMITATIONS.md)、[更新日志](CHANGELOG.md)

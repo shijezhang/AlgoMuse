@@ -152,3 +152,45 @@ def test_same_seed_replays_identical_result_and_trace(exhibit):
 def test_exhibit_validation(exhibit, params):
     with pytest.raises(InputError):
         run(exhibit, **params)
+
+
+def test_mlp_compact_decision_regions_match_final_model():
+    from app.algorithms.mlp import forward
+
+    result = run("mlp", steps=4)
+    output = result["result"]
+    grid = result["events"][-1]["state"]["views"][0]["regionGrid"]
+    x, y = grid["origin"]
+    dx, dy = grid["step"]
+    actual = np.array(grid["groups"])
+    points = np.array([[x+(c+.5)*dx, y+(r+.5)*dy] for r,c in np.ndindex(actual.shape)])
+    expected = forward(points, [np.array(w) for w in output["weights"]],
+                       [np.array(b) for b in output["biases"]], result["params"]["activation"])[1][-1] >= .5
+    np.testing.assert_array_equal(actual, expected.reshape(actual.shape))
+
+
+def test_existing_exhibits_surface_actual_mask_reward_and_ratio():
+    attention = run("self-attention", causal=True)
+    frame = next(event for event in attention["events"] if event["event_type"]=="attention_weights")
+    matrix = frame["state"]["views"][0]
+    np.testing.assert_array_equal(matrix["masked"], np.triu(np.ones((5,5), dtype=bool), k=1))
+    assert all(values[col]==0 for row,values in enumerate(matrix["values"]) for col in range(row+1,5))
+    dpo = run("dpo", steps=3)
+    sample = dpo["events"][-1]["state"]
+    for pair in sample["pairs"]:
+        if pair["prompt"] == 0:
+            rewards = sample["implicit_reward"]
+            assert rewards[pair["chosen"]] - rewards[pair["rejected"]] == pytest.approx(pair["beta_margin"])
+    ppo = run("ppo", rounds=2, epochs=2)
+    first = next(event for event in ppo["events"] if event["event_type"]=="policy_update")
+    state = first["state"]
+    row = state["views"][0]["rows"][0]
+    assert state["first_ratios_before"][0] == pytest.approx(row[2] / row[1])
+    assert state["first_ratios_after"][0] == pytest.approx(row[8])
+    after = np.array(state["first_ratios_after"])
+    low, high = state["clip_band"]
+    assert first["metrics"]["首条轨迹更新后区间外占比"] == ((after < low)|(after > high)).mean()
+
+    cached = run("kv-cache")
+    last = cached["events"][-1]["state"]["views"][1]["series"][0]["points"]
+    assert [point[1] for point in last] == [step["K/V 张量字节"] for step in cached["result"]["operations"]]

@@ -175,12 +175,15 @@ def run(params, trace):
         items = [{"label": label, "detail": phase_details.get(key), "active": phase == key}
                  for key, label in PHASES]
         visuals = [view("flow", "Agent 执行循环", items=items)]
+        if phase in {"action", "tool_call"}:
+            visuals.append(view("table", "当前工具与参数", columns=["参数", "实际传入值"],
+                                rows=[["工具", TOOL_NAMES[extra["tool"]]], *extra["arguments"].items()]))
         route = read_observation("route", transcript)
         if route:
             visuals.append(view("grid", "规划结果", cells=route["cells"]))
         visuals.append(view("table", "调用记录",
-                            columns=["尝试", "工具", "结果"],
-                            rows=[[item["attempt"], TOOL_NAMES[item["tool"]], observation_description(item)]
+                            columns=["尝试", "工具", "状态", "返回内容"],
+                            rows=[[item["attempt"], TOOL_NAMES[item["tool"]], "成功" if item["ok"] else item["code"], observation_description(item)]
                                   for item in transcript]))
         return {"task": task, "policy": params["strategy"], "memory": memory,
                 "latest_observation": latest, "tool_records": records, **extra, "views": visuals}

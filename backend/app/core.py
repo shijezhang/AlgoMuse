@@ -122,10 +122,12 @@ class Trace:
 
     def emit(
         self, phase: str, explanation: str, state: dict | None = None, metrics: dict | None = None,
-        *, event_type: str = "state",
+        *, event_type: str = "state", caller_depth: int = 1,
     ) -> None:
         self.check()
-        caller = inspect.currentframe().f_back
+        caller = inspect.currentframe()
+        for _ in range(caller_depth):
+            caller = caller.f_back
         event, size = snapshot({
             "step": len(self.events), "phase": phase, "event_type": event_type,
             "state": state if state is not None else {},

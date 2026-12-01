@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -11,14 +11,14 @@ import 'katex/dist/katex.min.css';
 
 hljs.registerLanguage('python',python);
 
-export function Markdown({data}: {data:KnowledgeData}) {
+export const Markdown = memo(function Markdown({data}: {data:KnowledgeData}) {
   return <div className="markdown">
     <ReactMarkdown remarkPlugins={[remarkGfm,remarkMath]} rehypePlugins={[rehypeKatex]}
       components={{h1:({children})=><h2>{children}</h2>, table:({children})=><div className="data-scroll"><table>{children}</table></div>, a:({children,...props})=><a {...props} target="_blank" rel="noreferrer">{children}</a>}}>
       {data.markdown}
     </ReactMarkdown>
   </div>;
-}
+});
 
 export function Source({data,event}: {data:KnowledgeData;event?:TraceEvent}) {
   const [copied,setCopied] = useState('');

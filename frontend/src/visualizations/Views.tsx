@@ -1,10 +1,9 @@
-import { useId, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Copy } from 'lucide-react';
 import type { Bars, Cells, Flow, Grid, Line, Matrix, Pair, Scatter, Tokens, Tree, View } from '../engine/types';
 
-const colors = ['#a394fc', '#5fdbb0', '#6cb3f8', '#f4ae71', '#f083b8', '#d4cd68'];
-const color = (index = 0) => colors[((index % colors.length) + colors.length) % colors.length];
+const color = (index = 0) => `var(--plot-${((index % 6) + 6) % 6 + 1})`;
 const W = 600;
 const H = 270;
 
@@ -24,6 +23,7 @@ export function BarChart({data, compact = false}: {data: Bars; compact?: boolean
   const [min,max] = data.domain ?? [Math.min(0, ...data.values),Math.max(0, ...data.values)];
   const y = (v: number) => 14 + (max - v) * (h - 42) / (max - min || 1);
   const band = (W - 28) / Math.max(data.values.length, 1);
+  const stride = Math.max(1, Math.ceil(data.values.length/(compact?12:18)));
   return <Svg title={data.title} height={h}>
     {Array.from({length: 5}, (_, i) => <line key={i} className="chart-grid" x1="12" x2={W-12} y1={14 + (h-42)*i/4} y2={14+(h-42)*i/4}/>)}
     <line className="chart-baseline" x1="12" x2={W - 12} y1={y(0)} y2={y(0)}/>
@@ -31,14 +31,17 @@ export function BarChart({data, compact = false}: {data: Bars; compact?: boolean
       const x = 14 + band * (index + 0.5);
       const active = data.active?.includes(index);
       const done = data.done?.includes(index);
+      const label = String(data.labels?.[index] ?? index+1);
+      const maxLabelLength = Math.max(2, Math.floor(band*stride/10));
+      const shortLabel = label.length>maxLabelLength ? label.slice(0,maxLabelLength-1)+'…' : label;
       return <g key={index}>
-        <title>{data.labels?.[index] ?? index + 1} · {show(value)}{active ? ' · 当前项' : done ? ' · 已完成' : ''}</title>
+        <title>{label} · {show(value)}{active ? ' · 当前项' : done ? ' · 已完成' : ''}</title>
         <rect x={x - band * .32} y={Math.min(y(value), y(0))} width={band * .64}
           height={Math.max(2, Math.abs(y(value) - y(0)))} rx="3"
           fill={active ? 'var(--highlight)' : done ? 'var(--accent)' : 'var(--bar)'}
           stroke={active ? 'var(--text)' : 'none'} strokeWidth={active ? 1.2 : 0}/>
-        {!compact && data.values.length <= 28 && <text x={x} y={value >= 0 ? y(value) - 5 : y(value)+13} textAnchor="middle">{show(value)}</text>}
-        {data.values.length <= 32 && <text className="plot-label" x={x} y={h-7} textAnchor="middle">{data.labels?.[index] ?? index + 1}</text>}
+        {!compact && data.values.length <= 16 && <text x={x} y={value >= 0 ? y(value) - 5 : y(value)+13} textAnchor="middle">{show(value)}</text>}
+        {index % stride === 0 && <text className="plot-label" x={x} y={h-7} textAnchor="middle">{shortLabel}</text>}
       </g>;
     })}
   </Svg>;
@@ -66,6 +69,7 @@ function coordinate(points: Pair[], domain?: [number, number, number, number], e
   return {x0,x1,y0,y1,x:(v:number)=>54+(v-x0)*(W-78)/(x1-x0),y:(v:number)=>H-40-(v-y0)*(H-54)/(y1-y0)};
 }
 type Coordinate = ReturnType<typeof coordinate>;
+const tick = (value: number) => show(Number(value.toPrecision(3)));
 
 function Axes({c, xLabel, yLabel}: {c: Coordinate; xLabel?: string; yLabel?: string}) {
   return <>
@@ -75,8 +79,8 @@ function Axes({c, xLabel, yLabel}: {c: Coordinate; xLabel?: string; yLabel?: str
       return <g key={i}>
         <line className="chart-grid" x1={c.x(x)} x2={c.x(x)} y1={c.y(c.y0)} y2={c.y(c.y1)}/>
         <line className="chart-grid" x1={c.x(c.x0)} x2={c.x(c.x1)} y1={c.y(y)} y2={c.y(y)}/>
-        <text x={c.x(x)} y={H-21} textAnchor="middle">{show(x)}</text>
-        <text x={48} y={c.y(y)+4} textAnchor="end">{show(y)}</text>
+        <text className="axis-value" x={c.x(x)} y={H-21} textAnchor="middle">{tick(x)}</text>
+        <text className="axis-value" x={48} y={c.y(y)+4} textAnchor="end">{tick(y)}</text>
       </g>;
     })}
     {xLabel && <text className="plot-label" x={W-24} y={H-3} textAnchor="end">{xLabel}</text>}
@@ -104,10 +108,23 @@ function LineChart({data, compact}: {data: Line; compact?: boolean}) {
   </>;
 }
 
+function RegionGrid({grid,c}: {grid:NonNullable<Scatter['regionGrid']>;c:Coordinate}) {
+  const [x0,y0] = grid.origin;
+  const [dx,dy] = grid.step;
+  const paths = new Map<number,string>();
+  grid.groups.forEach((row,j)=>row.forEach((group,i)=>{
+    const x1 = c.x(x0+i*dx), x2 = c.x(x0+(i+1)*dx);
+    const y1 = c.y(y0+j*dy), y2 = c.y(y0+(j+1)*dy);
+    paths.set(group,(paths.get(group)??'')+`M${x1} ${y1}H${x2}V${y2}H${x1}Z`);
+  }));
+  return <>{[...paths].map(([group,path])=><path key={group} d={path} fill={color(group)} fillOpacity=".14"/>)}</>;
+}
+
 function ScatterChart({data, compact}: {data: Scatter; compact?: boolean}) {
   const c = coordinate([...data.points.map(p=>[p.x,p.y] as Pair), ...(data.lines ?? []).flatMap(s=>s.points)], data.domain, data.equalAspect);
-  const legend = new Map(data.lines?.flatMap((line, i) => line.legend === false ? [] : [[line.name, color(line.group ?? i)] as const]));
+  const legend = new Map(data.lines?.flatMap((line, i) => line.legend === false ? [] : [[line.name, {ink:color(line.group ?? i), dashed:line.dash}] as const]));
   return <><Svg title={data.title}>
+    {data.regionGrid && <RegionGrid grid={data.regionGrid} c={c}/>}
     {data.regions?.map((region,i)=><rect key={i} x={c.x(region.x)} y={c.y(region.y+region.height)}
       width={c.x(region.x+region.width)-c.x(region.x)} height={c.y(region.y)-c.y(region.y+region.height)}
       fill={color(region.group)} fillOpacity=".14"/>)}
@@ -121,7 +138,7 @@ function ScatterChart({data, compact}: {data: Scatter; compact?: boolean}) {
         ? <rect key={i} x={x-4.5} y={y-4.5} width="9" height="9" fill={color(p.group)} stroke="var(--text)"><title>{label}</title></rect>
         : <circle key={i} cx={x} cy={y} r={compact ? 5 : 4} fill={color(p.group)} stroke={p.group === 1 ? 'var(--text)' : 'var(--surface)'}><title>{label}</title></circle>;
     })}
-  </Svg>{data.legend && !compact && <div className="legend">{[...legend].map(([name, ink]) => <span key={name}><i style={{background:ink}}/>{name}</span>)}</div>}</>;
+  </Svg>{data.legend && !compact && <div className="legend">{[...legend].map(([name, {ink,dashed}]) => <span key={name}><i className={dashed?"legend-dashed":undefined} style={{background:dashed?undefined:ink,borderColor:ink}}/>{name}</span>)}</div>}</>;
 }
 
 function Heatmap({data, compact}: {data: Matrix; compact?: boolean}) {
@@ -139,12 +156,15 @@ function Heatmap({data, compact}: {data: Matrix; compact?: boolean}) {
   return <>
     <div className="data-scroll">
       <table className="heatmap" aria-label={data.title}>
-        <thead><tr><th/><>{(data.columns ?? data.values[0]?.map((_,i)=>String(i+1)) ?? []).map((label,i)=><th key={i} scope="col">{label}</th>)}</></tr></thead>
+        {(data.rowLabel||data.columnLabel) && <caption>{data.rowLabel && `行 · ${data.rowLabel}`}{data.columnLabel && `　列 · ${data.columnLabel}`}</caption>}
+        <thead><tr><th scope="col"/><>{(data.columns ?? data.values[0]?.map((_,i)=>String(i+1)) ?? []).map((label,i)=><th key={i} scope="col">{label}</th>)}</></tr></thead>
         <tbody>{data.values.map((items,i)=><tr key={i} className={data.selectable && i===row ? 'selected-row' : ''}>
           <th scope="row">{data.selectable ? <button type="button" className="row-select" onClick={()=>setSelected(i)} aria-pressed={i===row}>{data.rows?.[i] ?? i+1}</button> : data.rows?.[i] ?? i+1}</th>
           {items.map((v,j) => {
             const marked = data.active?.some(([r,c])=>r===i && c===j);
-            return <td key={j} className={marked ? 'marked-cell' : ''} title={v === null ? '屏蔽或无值' : show(v)}
+            const masked = data.masked?.[i]?.[j];
+            const location = `${data.rows?.[i]??i+1} / ${data.columns?.[j]??j+1}`;
+            return <td key={j} className={`${marked?'marked-cell':''} ${masked?'masked-cell':''}`} title={`${location} · ${show(v)}${masked?' · 因果遮罩':v===null?' · 无值':''}`}
               style={{background:typeof v === 'number' ? `color-mix(in srgb, var(--${v<0?'highlight':'accent'}) ${10+65*Math.abs(v)/limit}%, var(--surface))` : 'var(--surface)'}}>
               {show(v)}</td>;
           })}
@@ -152,7 +172,7 @@ function Heatmap({data, compact}: {data: Matrix; compact?: boolean}) {
       </table>
     </div>
     {data.selectable && row >= 0 && <div className="matrix-selection">
-      <span>选中 Query · {data.rows?.[row] ?? row+1}</span>
+      <span>选中 {data.rowLabel??'行'} · {data.rows?.[row] ?? row+1} {data.scale==='probability' && ` · 概率和 ${show(data.values[row].reduce<number>((sum,value)=>sum+(typeof value==='number'?value:0),0))}`}</span>
       <BarChart compact data={{kind:'bars', title:'所选行分布', values:data.values[row].map(v=>typeof v==='number'?v:0),labels:data.columns}}/>
     </div>}
   </>;
@@ -210,8 +230,8 @@ function TreeChart({data,compact}: {data:Tree;compact?:boolean}) {
   </Svg></div>;
 }
 
-function DataTable({columns, rows, active}: {columns: string[]; rows: Cells; active?: number}) {
-  return <div className="data-scroll"><table className="data-table">
+function DataTable({title, columns, rows, active}: {title: string; columns: string[]; rows: Cells; active?: number}) {
+  return <div className="data-scroll"><table className="data-table" aria-label={title}>
     <thead><tr>{columns.map((value,i)=><th key={i} scope="col">{value}</th>)}</tr></thead>
     <tbody>{rows.map((row,i)=><tr key={i} className={active===i?'active-table-row':''}>{row.map((v,j)=><td key={j}>{show(v)}</td>)}</tr>)}</tbody>
   </table></div>;
@@ -237,7 +257,7 @@ function PlainText({text,compact}: {text:string;compact:boolean}) {
   </div>;
 }
 
-export function Visualization({data,compact=false}: {data:View;compact?:boolean}) {
+export const Visualization = memo(function Visualization({data,compact=false}: {data:View;compact?:boolean}) {
   switch (data.kind) {
     case 'bars': return <BarChart data={data} compact={compact}/>;
     case 'matrix': return <Heatmap data={data} compact={compact}/>;
@@ -250,4 +270,4 @@ export function Visualization({data,compact=false}: {data:View;compact?:boolean}
     case 'text': return <PlainText text={data.text} compact={compact}/>;
     case 'flow': return <FlowView data={compact ? {...data,items:data.items.slice(0,3)} : data}/>;
   }
-}
+});

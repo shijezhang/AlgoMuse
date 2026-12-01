@@ -26,7 +26,7 @@ export const api = {
   previews: () => request<Record<string, View[]>>('/previews'),
   run: (id: string, params: Params, seed: number) => request<Job<Run>>(`/exhibits/${id}/runs`, post({params, seed})),
   compare: (id: string, variants: Params[], seed: number) => request<Job<Comparison>>(`/exhibits/${id}/compare`, post({variants, seed})),
-  job: <T>(jobId: string, signal: AbortSignal) => request<Job<T>>('/runs/' + jobId, {signal}),
+  job: <T>(jobId: string, signal: AbortSignal) => request<Job<T>>('/runs/' + jobId, {signal,cache:'no-store'}),
   cancel: (jobId: string) => request<Job<unknown>>('/runs/' + jobId, {method: 'DELETE'}),
 };
 

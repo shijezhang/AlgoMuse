@@ -39,7 +39,7 @@ def run(params, trace):
             arc = [rotate(start, np.array([a])) for a in arc_angles]
             vectors.extend([
                 {"name": label + " 原向量", "group": group, "dash": True, "points": [[0, 0], start]},
-                {"name": label + " 旋转轨迹", "group": group, "dash": True, "points": arc},
+                {"name": label + " 旋转轨迹", "group": group, "dash": True, "legend": False, "points": arc},
                 {"name": label + " 旋转向量", "group": group, "points": [[0, 0], end]},
             ])
             points.append({"x": end[0], "y": end[1], "group": group, "label": f"{label} ({end[0]:.4g}, {end[1]:.4g})"})
@@ -57,7 +57,7 @@ def run(params, trace):
                    ]}, {"旋转进度": progress, "当前点积": qt @ kt},
                    event_type="rotation" if frame in {0, 12} else "state")
 
-    span = min(64, max(12, abs(n - m) + 6))
+    span = max(12, abs(n - m) + 6)
 
     def position_vector(pos):
         angles = pos * frequencies
@@ -67,7 +67,7 @@ def run(params, trace):
         # Add sinusoidal position vectors with identity Q/K projections for this comparison.
         return (q + position_vector(a)) @ (k + position_vector(b))
 
-    deltas = sorted(set(range(-span, span+1)) | {n-m})
+    deltas = range(-span, span+1)
     curve = [[delta, q @ rotate(k, delta * frequencies)] for delta in deltas]
     shifted_dot = rotate(q, (m+5)*frequencies) @ rotate(k, (n+5)*frequencies)
     relative_dot = q @ rotate(k, (n-m)*frequencies)

@@ -133,6 +133,7 @@ def run(params, trace):
         "policy": prior_policy, "value": values, "views": maps(),
     }, {"期望折扣收益": history[-1], "策略更新": updates})
     for round_index in range(1, params["rounds"] + 1):
+        trace.check()
         batch = sample_batch(
             logits, values, params["episodes"], slip, gamma, params["gae_lambda"], trace.rng,
         )
@@ -176,24 +177,30 @@ def run(params, trace):
             values -= params["critic_rate"] * critic_grad
             history.append(expected_return(logits, slip, gamma))
             updates += 1
+            first_probs = softmax(logits[batch["state"][:first]], axis=1)
+            updated_prob = first_probs[np.arange(first), batch["action"][:first]]
+            updated_ratios = updated_prob / batch["old_prob"][:first]
+            clip_low, clip_high = 1-params["clip"], 1+params["clip"]
             sample_state = int(batch["state"][min(epoch - 1, first - 1)])
             step_rows = [
                 [i, float(batch["old_prob"][i]), float(batch["old_prob"][i] * ratios[i]), float(ratios[i]), float(batch["advantages"][i]), float(raw[i]),
-                 float(bounded[i]), float(terms[i]), "零优势" if batch["advantages"][i] == 0 else "平坦" if flat[i] else "生效"]
+                 float(bounded[i]), float(terms[i]), float(updated_ratios[i]), "零优势" if batch["advantages"][i] == 0 else "平坦" if flat[i] else "生效"]
                 for i in range(first)
             ]
             step_metrics = {
                 **round_metrics, "Epoch": epoch, "策略更新": updates, "PPO 目标（更新前）": objective,
                 "Critic MSE ÷ 2（更新前）": critic_loss, "目标裁剪比例": float(flat.mean()),
                 "Actor 梯度范数": float(np.linalg.norm(actor_grad)), "期望折扣收益": history[-1],
+                "首条轨迹更新后区间外占比": float(np.mean((updated_ratios < clip_low) | (updated_ratios > clip_high))),
                 "起点向右概率": float(softmax(logits[START])[1]),
             }
-            trace.emit("Actor-Critic 更新", f"复用旧策略数据做第 {epoch} 次全批更新。Actor 最大化裁剪目标，Critic 最小化平方误差。", {
+            trace.emit("Actor-Critic 更新", f"复用旧策略数据做第 {epoch} 次全批更新。表中同时列出本次更新前的裁剪目标与更新后的实际概率比。", {
                 "actor_gradient_start": actor_grad[START], "critic_gradient_start": critic_grad[START],
                 "policy_start_before": before, "policy_start_after": softmax(logits[START]),
+                "first_ratios_before": ratios[:first], "first_ratios_after": updated_ratios, "clip_band": [clip_low, clip_high],
                 "views": [
-                    view("table", "首条轨迹的裁剪目标（更新前）",
-                         columns=["t", "旧 P(a)", "当前 P(a)", "Ratio", "A", "ρA", "Clip × A", "取较小项", "策略梯度"], rows=step_rows),
+                    view("table", "首条轨迹 · 裁剪目标与更新后比值",
+                         columns=["t", "旧 P(a)", "当前 P(a)", "Ratio", "A", "ρA", "Clip × A", "取较小项", "更新后 Ratio", "代理梯度"], rows=step_rows),
                     *maps(),
                 ],
             }, step_metrics, event_type="policy_update")

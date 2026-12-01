@@ -1,5 +1,7 @@
 """Train a two-class C-SVM and draw isolines of its fitted decision function."""
 
+from collections import defaultdict
+
 import numpy as np
 from sklearn.svm import SVC
 
@@ -8,6 +10,33 @@ from ..core import Exhibit, InputError, Param, matrix, view
 LINEAR = "-3 -1 0\n-2 2 0\n-1 -2 0\n-1 1 0\n1 -1 1\n2 -2 1\n2 2 1\n3 0 1"
 XOR = "-3 -2 0\n-2 -3 0\n2 3 0\n3 2 0\n-3 2 1\n-2 3 1\n3 -2 1\n2 -3 1"
 OVERLAP = LINEAR + "\n0.2 0 0\n-0.2 0 1"
+
+
+def connect_segments(segments):
+    """Join neighboring triangle crossings into continuous paths."""
+    points = {}
+    neighbors = defaultdict(dict)
+    for a, b in segments:
+        start, end = tuple(np.round(a, 10)), tuple(np.round(b, 10))
+        if start == end:
+            continue
+        points[start], points[end] = a, b
+        neighbors[start][end] = None
+        neighbors[end][start] = None
+
+    endpoints = [node for node, links in neighbors.items() if len(links) != 2]
+    for start in [*endpoints, *neighbors]:
+        while neighbors[start]:
+            path, node = [points[start]], start
+            while neighbors[node]:
+                following = next(iter(neighbors[node]))
+                del neighbors[node][following]
+                del neighbors[following][node]
+                node = following
+                path.append(points[node])
+                if len(neighbors[node]) != 1:
+                    break
+            yield path
 
 
 def isolines(model, radius):
@@ -21,7 +50,7 @@ def isolines(model, radius):
         # Keep only cells whose corners straddle this level.
         high = scores >= level
         count = sum(block.astype(int) for block in (high[:-1, :-1], high[1:, :-1], high[1:, 1:], high[:-1, 1:]))
-        first = True
+        segments = []
         for r, c in np.argwhere((count > 0) & (count < 4)):
             ids = [(r, c), (r+1, c), (r+1, c+1), (r, c+1)]
             for triangle in [(0, 1, 2), (0, 2, 3)]:
@@ -32,8 +61,9 @@ def isolines(model, radius):
                         fraction = (level-scores[start])/(scores[stop]-scores[start])
                         hits.append(grid[start] + fraction*(grid[stop]-grid[start]))
                 if len(hits) == 2:
-                    lines.append(dict(name=name, group=group, dash=level != 0, points=hits, legend=first))
-                    first = False
+                    segments.append(hits)
+        lines.extend(dict(name=name, group=group, dash=level != 0, points=path, legend=i == 0)
+                     for i, path in enumerate(connect_segments(segments)))
     return lines
 
 

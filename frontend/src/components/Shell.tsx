@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bookmark, Boxes, ChartNoAxesCombined, ChevronDown, Command, Layers3, Menu, Monitor, Moon, Network, Search, SlidersHorizontal, Sun, Workflow, X } from 'lucide-react';
-import type { Catalog, Exhibit } from '../engine/types';
-import { usePreferences } from '../engine/store';
+import type { Catalog } from '../engine/types';
+import { usePreferences, usePreferenceStorage } from '../engine/store';
+import { searchExhibits } from '../engine/search';
 
 export const galleryIcons = { boxes: Boxes, chart: ChartNoAxesCombined, network: Network, layers: Layers3, sliders: SlidersHorizontal, workflow: Workflow };
 
@@ -14,18 +15,12 @@ export function Mark() {
   </svg>;
 }
 
-function match(exhibit: Exhibit, catalog: Catalog, query: string) {
-  const gallery = catalog.galleries.find(g => g.id === exhibit.gallery);
-  const sample = [exhibit.id,exhibit.title,exhibit.english,exhibit.description,gallery?.title,gallery?.english,...exhibit.tags].join(' ').toLowerCase();
-  return query.toLowerCase().trim().split(/\s+/).every(term=>sample.includes(term));
-}
-
 function Palette({catalog, onClose}: {catalog: Catalog; onClose: ()=>void}) {
   const [query,setQuery] = useState('');
   const [selected,setSelected] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
-  const results = catalog.exhibits.filter(item=>match(item,catalog,query)).slice(0,10);
+  const results = searchExhibits(catalog.exhibits,query,catalog.galleries).slice(0,10);
   useEffect(()=>{
     const node = dialog.current;
     node?.showModal();
@@ -33,6 +28,7 @@ function Palette({catalog, onClose}: {catalog: Catalog; onClose: ()=>void}) {
   },[]);
   const open = (id: string) => { onClose(); navigate('/exhibits/' + id); };
   const keys = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!results.length) return;
@@ -51,7 +47,7 @@ function Palette({catalog, onClose}: {catalog: Catalog; onClose: ()=>void}) {
       <div id="search-results" className="palette-results" role="listbox" aria-label="搜索结果">
         {results.length ? results.map((item,i)=><button type="button" key={item.id} id={`search-option-${i}`} role="option"
           aria-selected={selected===i} tabIndex={-1} onMouseEnter={()=>setSelected(i)} onClick={()=>open(item.id)}>
-          <span><strong>{item.title}</strong><small>{item.english}</small></span><span className="tag">{item.difficulty}</span></button>)
+          <span><strong>{item.title}</strong><small>{item.english} · {catalog.galleries.find(g=>g.id===item.gallery)?.title}</small></span><span className="tag">{item.difficulty}</span></button>)
           : <p className="empty-inline">没有匹配的算法。试试其他关键词。</p>}
       </div>
       <div className="palette-help"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
@@ -62,6 +58,7 @@ function Palette({catalog, onClose}: {catalog: Catalog; onClose: ()=>void}) {
 export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}) {
   const [search,setSearch] = useState(false);
   const [nav,setNav] = useState(false);
+  const storageAvailable = usePreferenceStorage(state=>state.available);
   const theme = usePreferences(s=>s.theme);
   const setTheme = usePreferences(s=>s.setTheme);
   const location = useLocation();
@@ -106,7 +103,7 @@ export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}
         </div>
       </div>
     </header>
-    <main id="main-content" tabIndex={-1}>{children}</main>
+    <main id="main-content" tabIndex={-1}>{!storageAvailable && <p className="container notice storage-notice" role="status">浏览器暂时无法保存本地偏好和学习进度。</p>}{children}</main>
     <footer className="footer"><div><Link to="/" className="brand"><Mark/><span>Algorithm Museum</span></Link><span>本地算法实验室</span></div><Link to="/exhibits">浏览算法目录</Link></footer>
     {search && <Palette catalog={catalog} onClose={()=>setSearch(false)}/>}
   </>;

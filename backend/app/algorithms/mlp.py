@@ -117,19 +117,24 @@ def topology(layers, weights, deltas=None):
     return view("tree", "首个样本的网络拓扑", nodes=nodes, edges=edges)
 
 
-def decision_view(x, y, weights, biases, name):
+def decision_view(x, y, name):
     radius = max(float(np.abs(x).max()) + 0.25, 2.25)
     side = 14
     width = 2 * radius / side
     axis = -radius + width * (np.arange(side) + .5)
-    points = np.array([(a, b) for a in axis for b in axis])
-    p = forward(points, weights, biases, name)[1][-1].ravel()
-    regions = [{"x": float(a - width / 2), "y": float(b - width / 2), "width": width, "height": width,
-                "group": int(prob >= 0.5)} for (a, b), prob in zip(points, p)]
+    a, b = np.meshgrid(axis, axis)
+    grid_points = np.column_stack((a.ravel(), b.ravel()))
     sample = [{"x": a, "y": b, "group": int(label), "shape": "square" if label else "circle",
                "label": f"类别 {int(label)}，坐标 ({a:.3g}, {b:.3g})"}
               for (a, b), label in zip(x, y.ravel())]
-    return view("scatter", "分类决策区域", points=sample, regions=regions, domain=[-radius, radius, -radius, radius])
+
+    def plot(weights, biases):
+        p = forward(grid_points, weights, biases, name)[1][-1].reshape(side, side)
+        return view("scatter", "分类决策区域", points=sample, domain=[-radius, radius, -radius, radius],
+                    regionGrid={"origin": [-radius, -radius], "step": [width, width],
+                                "groups": (p >= .5).astype(int)})
+
+    return plot
 
 
 def history_view(history):
@@ -145,12 +150,13 @@ def run(params, trace):
     units = [2] + [params["width"]] * params["layers"] + [1]
     weights = [trace.rng.normal(0, np.sqrt(2 / (li + lo)), size=(li, lo)) for li, lo in zip(units, units[1:])]
     biases = [np.zeros(lo) for lo in units[1:]]
+    plot_decision = decision_view(x, y, name)
     checks = gradient_check(x, y, weights, biases, name)
     check_error = max(item[-1] for item in checks)
     trace.emit("初始化与梯度检查", "用中心差分核对初始化时的解析梯度。ReLU 在零附近可能跨过不可微点。", {
         "shape": units,
         "checks": checks,
-        "views": [decision_view(x, y, weights, biases, name),
+        "views": [plot_decision(weights, biases),
                   view("table", "采样参数的数值梯度", columns=["参数", "解析梯度", "差分梯度", "绝对误差"], rows=checks)],
     }, {"梯度检查最大绝对误差": check_error})
 
@@ -176,17 +182,20 @@ def run(params, trace):
         too_large = any(np.max(np.abs(a)) > 1e4 for a in [*next_weights, *next_biases])
         sampled = epoch in (0, 1, steps) or epoch % max(1, steps // 9) == 0
         if sampled or too_large:
-            chart = decision_view(x, y, weights, biases, name)
+            chart = plot_decision(weights, biases)
             curve = history_view(history)
             trace.emit("前向传播", f"全批量计算预测概率和交叉熵，当前 Loss 为 {metrics['Loss']:.5f}。网络标注来自首个样本。", {
                 "sample": x[0], "label": y[0], "sample_logits": [item[0] for item in z],
                 "sample_activations": [item[0] for item in layers],
-                "views": [chart, topology(layers, weights), curve],
+                "views": [topology(layers, weights), chart, curve],
             }, metrics)
             trace.emit("反向传播", f"从输出层向输入方向传播链式梯度，参数梯度 L2 范数为 {gradient_norm:.4g}。", {
                 "sample_deltas": [item[0] for item in deltas], "weight_gradient": dw, "bias_gradient": db,
-                "views": [chart, topology(layers, weights, deltas=deltas), curve],
-            }, metrics)
+                "views": [topology(layers, weights, deltas=deltas), *[
+                    view("matrix", f"第 {i+1} 层权重梯度 ∂L/∂W", values=gradient, scale="diverging")
+                    for i, gradient in enumerate(dw)
+                ], chart, curve],
+            }, metrics, event_type="backprop")
         if epoch == steps:
             break
         if too_large:
@@ -199,19 +208,19 @@ def run(params, trace):
             if validation is not None:
                 zv, _ = forward(xv, next_weights, next_biases, name)
                 next_metrics["验证 Loss"] = cross_entropy(zv[-1], yv)
-            trace.emit("权重更新", "全批量梯度下降减去学习率乘参数梯度。下方决策区域使用更新后的权重。", {
+            trace.emit("权重更新", "全批量梯度下降减去学习率乘参数梯度。决策区域使用更新后的权重和偏置。", {
                 "weights_before": weights, "weights_after": next_weights,
                 "biases_before": biases, "biases_after": next_biases, "step_size": params["rate"],
-                "views": [decision_view(x, y, next_weights, next_biases, name),
+                "views": [plot_decision(next_weights, next_biases),
                           topology(next_layers, next_weights), history_view([*history, next_metrics])],
-            }, {**next_metrics, "更新次数": epoch + 1})
+            }, {**next_metrics, "更新次数": epoch + 1}, event_type="weight_update")
         weights, biases = next_weights, next_biases
 
     final_metrics = {**history[-1], "初始 Loss": history[0]["Loss"], "停止条件": status,
                      "梯度检查最大绝对误差": check_error}
     trace.emit("训练结束", status + "。使用最后一次有效更新后的模型计算结果。", {
         "parameters": {"weights": weights, "biases": biases},
-        "views": [decision_view(x, y, weights, biases, name), topology(layers, weights), history_view(history)],
+        "views": [plot_decision(weights, biases), topology(layers, weights), history_view(history)],
     }, final_metrics, event_type="complete")
     return {"metrics": final_metrics, "weights": weights, "biases": biases,
             "training_history": history, "sample_probability": layers[-1][0, 0]}

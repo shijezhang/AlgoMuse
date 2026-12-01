@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .core import Exhibit, InputError, RunLimit
@@ -17,7 +18,7 @@ from .registry import REGISTRY, catalog
 from .learning import relationships
 from .schemas import CatalogResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse
 
-app = FastAPI(title="Algorithm Museum", version="1.0.0")
+app = FastAPI(title="Algorithm Museum", version="2.0.0")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 jobs = JobStore()
 CONTENT = Path(__file__).resolve().parents[2] / "content" / "exhibits"
@@ -90,6 +91,7 @@ class LocalInputMiddleware:
 
 
 app.add_middleware(LocalInputMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=3)
 
 
 @app.exception_handler(HTTPException)

@@ -74,6 +74,7 @@ def run(params, trace):
         "reference": reference, "policy": reference, "reward_by_action": rewards_by_action, "views": policy_views(),
     }, {"当前期望奖励": history[-1], "已更新次数": updates})
     for round_index in range(1, params["rounds"] + 1):
+        trace.check()
         old_policy = softmax(logits)
         actions = trace.rng.choice(len(logits), size=params["group_size"], replace=True, p=old_policy)
         rewards = rewards_by_action[actions]
@@ -82,7 +83,7 @@ def run(params, trace):
         degenerate_groups += int(sigma <= 1e-12)
         sampling_metrics = {
             "组编号": round_index, "组大小": len(actions), "组内平均奖励": mean,
-            "组内奖励标准差": sigma, "零方差组累计": degenerate_groups,
+            "组内奖励标准差": sigma, "组优势均值": float(advantages.mean()), "零方差组累计": degenerate_groups,
         }
         rows = [
             [i + 1, LABELS[action], float(old_policy[action]), float(reward), float(advantage)]
@@ -92,6 +93,7 @@ def run(params, trace):
             "sampled_actions": actions, "rewards": rewards, "advantages": advantages, "old_policy": old_policy,
             "views": [
                 view("bars", "组内逐样本奖励", values=rewards, labels=[f"#{i + 1}" for i in range(len(actions))]),
+                view("bars", "组内标准化优势", values=advantages, labels=[f"#{i + 1}" for i in range(len(actions))]),
                 view("table", "组内奖励与优势", columns=["样本", "答案", "旧概率", "奖励", "标准化优势"], rows=rows),
                 *policy_views(),
             ],

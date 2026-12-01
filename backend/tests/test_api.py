@@ -76,3 +76,14 @@ def test_learning_paths_and_relationships_reference_registered_exhibits():
             assert identifier in details[prerequisite]["relationships"]["next_steps"]
     transformer = details["transformer"]["relationships"]
     assert "self-attention" in transformer["prerequisites"] and "rope" in transformer["next_steps"]
+
+
+def test_completed_trace_is_gzipped_and_semantically_identical():
+    submitted = client.post("/api/exhibits/mlp/runs", json={}).json()
+    path = f"/api/runs/{submitted['run_id']}"
+    finished = finish(submitted)
+    compressed = client.get(path, headers={"Accept-Encoding": "gzip"})
+    plain = client.get(path, headers={"Accept-Encoding": "identity"})
+    assert compressed.headers["Content-Encoding"] == "gzip"
+    assert int(compressed.headers["Content-Length"]) < int(plain.headers["Content-Length"]) / 2
+    assert compressed.json() == plain.json() == finished

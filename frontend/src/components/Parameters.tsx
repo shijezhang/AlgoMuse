@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { ChevronDown, ImagePlus, LocateFixed, Pencil, RotateCcw } from 'lucide-react';
 import type { Detail, Parameter, Params, ParamValue } from '../engine/types';
@@ -59,7 +59,7 @@ function PointEditor({value,onChange,requireLabels}: {value:string;onChange:(val
     }}>
       <path d="M0 75H240 M120 0V150" stroke="var(--border)"/>
       {points.map(({values:[x,y,label],index})=><circle key={index} cx={(x+max)/(2*max)*240} cy={(max-y)/(2*max)*150} r="6"
-        fill={label===1?'var(--highlight)':'var(--accent)'} stroke={selected===index?'var(--text)':undefined} strokeWidth={2}
+        fill={label===1?'var(--plot-2)':'var(--plot-1)'} stroke={selected===index?'var(--text)':undefined} strokeWidth={2}
         onClick={e=>{
           e.stopPropagation();
           if(mode==='remove') onChange(raw.filter((_,i)=>i!==index).join('\n'));
@@ -73,10 +73,15 @@ function PointEditor({value,onChange,requireLabels}: {value:string;onChange:(val
 function ImageInput({onChange}: {onChange:(value:string)=>void}) {
   const [error,setError] = useState('');
   const id = useId();
+  const sequence = useRef(0);
+  const latestChange = useRef(onChange);
+  useEffect(()=>{latestChange.current = onChange;},[onChange]);
+  useEffect(()=>()=>{sequence.current+=1;},[]);
   async function load(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     event.target.value = '';
+    const attempt = ++sequence.current;
     setError('');
     if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size > 8_000_000) {
       setError('请选择不超过 8 MB 的 PNG、JPEG、WebP 或 GIF。'); return;
@@ -88,16 +93,18 @@ function ImageInput({onChange}: {onChange:(value:string)=>void}) {
       output.width = Math.max(1,Math.round(image.width*scale));
       output.height = Math.max(1,Math.round(image.height*scale));
       const context = output.getContext('2d');
-      if (!context) throw new Error();
-      context.drawImage(image,0,0,output.width,output.height);
-      image.close();
+      try {
+        if (sequence.current!==attempt) return;
+        if (!context) throw new Error();
+        context.drawImage(image,0,0,output.width,output.height);
+      } finally {image.close();}
       const {data} = context.getImageData(0,0,output.width,output.height);
       const rows = Array.from({length:output.height},(_,row)=>Array.from({length:output.width},(_,col)=>{
         const i=(row*output.width+col)*4;
         return Number(((.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255).toFixed(3));
       }).join(' '));
-      onChange(rows.join('\n'));
-    } catch { setError('图像无法解码。'); }
+      latestChange.current(rows.join('\n'));
+    } catch { if (sequence.current===attempt) setError('图像无法解码。'); }
   }
   return <div className="image-input"><label htmlFor={id} className="button secondary small"><ImagePlus size={15}/> 从本地图像读取</label><input id={id} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e=>void load(e)}/>
     {error && <small role="alert">{error}</small>}</div>;
@@ -105,21 +112,23 @@ function ImageInput({onChange}: {onChange:(value:string)=>void}) {
 
 function Field({field,value,change}: {field:Parameter;value:ParamValue;change:(value:ParamValue)=>void}) {
   const id = useId();
+  const help = id+'-help';
+  const accessible = {id,'aria-describedby':help};
   let input: ReactNode;
   switch (field.kind) {
-    case 'boolean': input=<input id={id} type="checkbox" checked={Boolean(value)} onChange={e=>change(e.target.checked)}/>; break;
-    case 'select': input=<select id={id} value={String(value)} onChange={e=>change(e.target.value)}>{Object.entries(field.options).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>; break;
+    case 'boolean': input=<input {...accessible} type="checkbox" checked={Boolean(value)} onChange={e=>change(e.target.checked)}/>; break;
+    case 'select': input=<select {...accessible} value={String(value)} onChange={e=>change(e.target.value)}>{Object.entries(field.options).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>; break;
     case 'integer':
-    case 'number': input=<input id={id} type="number" value={String(value)} min={field.min??undefined} max={field.max??undefined}
+    case 'number': input=<input {...accessible} type="number" value={String(value)} min={field.min??undefined} max={field.max??undefined}
       step={field.step??(field.kind==='integer'?1:'any')} onChange={e=>change(e.target.value===''?'':Number(e.target.value))}/>; break;
     case 'textarea':
     case 'grid':
     case 'points':
-    case 'image': input=<textarea id={id} rows={field.kind==='grid'?5:3} value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>; break;
-    default: input=<input id={id} type="text" value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>;
+    case 'image': input=<textarea {...accessible} rows={field.kind==='grid'?5:3} value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>; break;
+    default: input=<input {...accessible} type="text" value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>;
   }
   return <div className={`field field-${field.kind}`}>
-    <label htmlFor={id}>{field.label}</label>{input}<small>{field.help}</small>
+    <label htmlFor={id}>{field.label}</label>{input}<small id={help}>{field.help}</small>
     {field.kind==='grid' && <GridEditor value={String(value)} onChange={change} weighted={field.options.weight!=='false'}/>}
     {field.kind==='points' && <PointEditor value={String(value)} onChange={change} requireLabels={field.options.labeled==='true'}/>}
     {field.kind==='image' && <ImageInput onChange={change}/>}
@@ -135,8 +144,8 @@ export function Parameters({detail,params,seed,setParam,setSeed,preset,reset}: {
       {!!Object.keys(detail.presets).length && <div className="field"><label htmlFor="preset">实验预设</label><select id="preset" value="" onChange={e=>preset(e.target.value)}><option value="" disabled>选择预设</option>
         {Object.keys(detail.presets).map(name=><option key={name}>{name}</option>)}</select></div>}
       {detail.params.map(field=><Field key={field.key} field={field} value={params[field.key]??field.default} change={value=>setParam(field.key,value)}/>)}
-      <div className="field"><label htmlFor="seed">随机种子</label><input id="seed" type="number" value={seed} min="0" max="4294967295" step="1"
-        onChange={e=>setSeed(e.target.value===''?'':Number(e.target.value))}/><small>相同参数与种子可复现计算。</small></div>
     </div>
+    <div className="parameter-seed field"><label htmlFor="seed">随机种子</label><input id="seed" type="number" value={seed} min="0" max="4294967295" step="1"
+        onChange={e=>setSeed(e.target.value===''?'':Number(e.target.value))}/><small>相同参数与种子可复现计算。</small></div>
   </div>;
 }

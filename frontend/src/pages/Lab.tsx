@@ -32,6 +32,7 @@ function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail
   const [error,setError] = useState('');
   const [dirty,setDirty] = useState(false);
   const [expanded,setExpanded] = useState(false);
+  const [zoom,setZoom] = useState(100);
   const [sidebar,setSidebar] = useState(()=>window.matchMedia('(min-width: 686px)').matches);
   const [tab,setTab] = useState<typeof tabs[number]['id']>('knowledge');
   const [selectedVisual,setSelectedVisual] = useState<string|null>(null);
@@ -84,6 +85,17 @@ function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail
     return ()=>window.clearTimeout(timer);
   },[playing,ended,speed,step,events.length]);
 
+  useEffect(()=>{
+    if (!expanded) return;
+    function collapse(event:KeyboardEvent) {
+      if (event.key==='Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+        setExpanded(false);setZoom(100);
+      }
+    }
+    window.addEventListener('keydown',collapse);
+    return ()=>window.removeEventListener('keydown',collapse);
+  },[expanded]);
+
   function update(next:Params,nextSeed:number|string=seed) {
     active.current?.abort();setBusy('');
     setParams(next);setSeed(nextSeed);setDirty(true);setPlaying(false);setError('');
@@ -105,18 +117,18 @@ function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail
     <div className="lab-heading">
       <div className="breadcrumbs"><Link to="/exhibits">算法目录</Link><ChevronRight size={14}/>{gallery && <><Link to={'/galleries/'+gallery.id}>{gallery.title}</Link><ChevronRight size={14}/></>}<span>{detail.title}</span></div>
       <div className="lab-title"><div><div className="lab-title-line"><h1>{detail.title}</h1><span className="level">{detail.difficulty}</span></div><div className="english">{detail.english}</div><p>{detail.description}</p></div>
-        <button className={`button secondary ${favorite?'bookmarked':''}`} onClick={()=>toggle(detail.id)} aria-pressed={favorite}><Bookmark size={17}/>{favorite?'已收藏':'收藏'}</button></div>
+        <button className={`button secondary ${favorite?'bookmarked':''} lab-bookmark`} onClick={()=>toggle(detail.id)} aria-pressed={favorite} aria-label={favorite?'已收藏':'收藏'} title={favorite?'已收藏':'收藏'}><Bookmark size={17}/><span>{favorite?'已收藏':'收藏'}</span></button></div>
     </div>
     <div className={`lab-layout ${expanded?'expanded':''} ${!sidebar?'sidebar-closed':''}`}>
       {!expanded && sidebar && <Sidebar key={detail.id} catalog={catalog} current={detail.id}/>}
       <section className="canvas-panel" aria-label="实验画布">
         <div className="panel-header"><div className="panel-title"><FlaskConical size={17}/><h2>交互实验</h2></div><div className="panel-actions">
-          <button className="icon-button" aria-label={sidebar?'折叠展品导航':'展开展品导航'} aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><PanelLeft size={17}/></button>
-          <button className="icon-button" aria-label={expanded?'退出画布放大':'放大画布'} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
+          {!expanded && <button className="icon-button" aria-label={sidebar?'折叠展品导航':'展开展品导航'} aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><PanelLeft size={17}/></button>}
+          <button className="icon-button" aria-label={expanded?'退出画布放大':'放大画布'} aria-pressed={expanded} onClick={()=>{setExpanded(v=>!v);setZoom(100);}}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
         </div></div>
         {missingSnapshot && <p className="notice error" role="alert">此浏览器中找不到该实验快照。 <Link to="/experiments">查看实验历史</Link></p>}
         <div className="experiment-status"><span className={`run-status ${ended&&!dirty?'completed':''}`} role="status">{busy || (error?'实验出错':dirty?'参数已修改':playing?'播放中':ended?'实验已完成':step>0?'已暂停':run?'就绪':'等待运行')}</span>
-          {fromSnapshot && !dirty && <small>来自快照 · {snapshot.name}</small>}
+          {fromSnapshot && snapshot && !dirty && <small>来自快照 · {snapshot.name}</small>}
           {frame && <span>{dirty ? '上次运行 · ' : ''}{frame.phase}</span>}</div>
         {error && <div className="notice error" role="alert">{error}</div>}
         {!!views.length ? <div className="canvas-content">
@@ -124,9 +136,14 @@ function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail
             <div className="visual-tabs" role="group" aria-label="切换可视化">{views.map((view,index)=><button key={index} aria-pressed={index===visualIndex} onClick={()=>setSelectedVisual(view.title)}>{view.title}</button>)}</div>
             <button className="icon-button dual-toggle" title={dual?'单图查看':'并排查看'} aria-label="并排查看" aria-pressed={dual} onClick={()=>setDual(v=>!v)}><Columns2 size={16}/></button>
           </div>}
-          <div className={nextVisual?'canvas-figure canvas-dual':'canvas-figure'}>
-            <div className="visual-panel">{nextVisual && <h3>{views[visualIndex].title}</h3>}<Visualization data={views[visualIndex]}/></div>
-            {nextVisual && <div className="visual-panel"><h3>{nextVisual.title}</h3><Visualization data={nextVisual}/></div>}
+          {expanded && <label className="canvas-zoom">图表缩放 <select value={zoom} onChange={e=>setZoom(Number(e.target.value))}>
+            {[100,125,150,200].map(value=><option key={value} value={value}>{value}%</option>)}
+          </select></label>}
+          <div className="canvas-scroll" tabIndex={zoom>100?0:undefined} role={zoom>100?'region':undefined} aria-label={zoom>100?'缩放后的画布':undefined}>
+          <div style={zoom>100 ? {width:`${zoom}%`} : undefined} className={nextVisual?'canvas-figure canvas-dual':'canvas-figure'}>
+            <div className="visual-panel">{nextVisual && <h3>{views[visualIndex].title}</h3>}<Visualization key={views[visualIndex].title} data={views[visualIndex]}/></div>
+            {nextVisual && <div className="visual-panel"><h3>{nextVisual.title}</h3><Visualization key={nextVisual.title} data={nextVisual}/></div>}
+          </div>
           </div>
         </div> : <div className="canvas-empty"><FlaskConical size={32}/><p>{busy?'轨迹就绪后将在这里显示。':'运行实验以生成可视化。'}</p></div>}
         {frame && <p className="frame-explanation">{frame.explanation}</p>}
@@ -156,7 +173,9 @@ function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail
         <div className="knowledge-tabs" role="group" aria-label="学习内容">
           {tabs.map(({id,name,icon:Icon})=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{name}</button>)}
         </div>
-        {(tab==='knowledge'||tab==='source') && !knowledge.data && <p className="empty-inline" role={knowledge.error?'alert':'status'}>{knowledge.error?.message??'正在读取内容…'}</p>}
+        {(tab==='knowledge'||tab==='source') && !knowledge.data && <div className="empty-inline" role={knowledge.error?'alert':'status'}>
+          {knowledge.error?.message??'正在读取内容…'}{knowledge.error && <button className="button secondary small" onClick={()=>void knowledge.refetch()}>重试读取</button>}
+        </div>}
         {tab==='knowledge' && <RelatedLearning catalog={catalog} detail={detail}/>}
         {tab==='knowledge' && knowledge.data && <Markdown data={knowledge.data}/>}
         {tab==='source' && knowledge.data && <Source data={knowledge.data} event={frame}/>}
@@ -188,5 +207,5 @@ export default function Lab({catalog}: {catalog:Catalog}) {
   return query.data ? <LabExperiment key={query.data.id+'|'+(snapshotId??'')} detail={query.data} catalog={catalog}
       snapshot={snapshot} missingSnapshot={Boolean(snapshotId&&!snapshot)}/>
     : <div className="container standalone" role={query.error?'alert':'status'}><h1>{query.error?'无法打开展品':'正在加载展品…'}</h1>
-      {query.error && <><p>{query.error.message}</p><Link className="button secondary" to="/exhibits">返回算法目录</Link></>}</div>;
+      {query.error && <><p>{query.error.message}</p><div className="record-actions"><button className="button secondary" onClick={()=>void query.refetch()}>重试加载</button><Link className="button secondary" to="/exhibits">返回算法目录</Link></div></>}</div>;
 }

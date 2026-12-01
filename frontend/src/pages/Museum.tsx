@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { ArrowDown, Bookmark, Boxes, ChevronRight, Clock3, FlaskConical, LibraryBig, Play, Search, SquareTerminal } from 'lucide-react';
 import { galleryIcons } from '../components/Shell';
 import { api } from '../engine/api';
+import { searchExhibits } from '../engine/search';
 import { usePreferences } from '../engine/store';
 import type { Exhibit, Catalog, Gallery, View } from '../engine/types';
 import { Visualization } from '../visualizations/Views';
@@ -86,13 +87,17 @@ export function Directory({catalog,gallery}: {catalog:Catalog;gallery?:Gallery})
   const previews = usePreviews().data;
   const items = catalog.exhibits.filter(item=>!gallery || item.gallery===gallery.id);
   const Icon = gallery ? galleryIcons[gallery.icon as keyof typeof galleryIcons] ?? Boxes : LibraryBig;
-  const visible = items.filter(item=>(!difficulty || item.difficulty===difficulty) && (!tag || item.tags.includes(tag))
-    && [item.title,item.english,item.description,...item.tags].join(' ').toLowerCase().includes(filter.toLowerCase().trim()));
+  const filtered = items.filter(item=>(!difficulty || item.difficulty===difficulty) && (!tag || item.tags.includes(tag)));
+  const visible = searchExhibits(filtered,filter);
   return <div className={`container directory accent-${gallery?.accent ?? 'purple'}`}>
     <div className="breadcrumbs"><Link to="/">首页</Link><ChevronRight size={14}/>{gallery ? <><Link to="/#galleries">展馆</Link><ChevronRight size={14}/><span>{gallery.title}</span></> : <span>算法目录</span>}</div>
     <section className="directory-intro"><span className="gallery-icon"><Icon size={28}/></span><h1>{gallery?.title ?? '算法目录'}</h1>
       {gallery && <span className="english">{gallery.english}</span>}
       <p>{gallery?.description ?? '按名称、难度和技术标签查找实验。'}</p></section>
+    <nav className="gallery-switcher" aria-label="切换展馆">
+      <NavLink to="/exhibits" end>全部展品</NavLink>
+      {catalog.galleries.map(entry=><NavLink key={entry.id} to={'/galleries/'+entry.id}>{entry.title}</NavLink>)}
+    </nav>
     {gallery && items.length>0 && <section className="roadmap"><h2>推荐学习顺序</h2><ol>{gallery.roadmap.flatMap(id=>items.filter(item=>item.id===id)).map(item=><li key={item.id}><Link to={'/exhibits/'+item.id}>{item.title}</Link></li>)}</ol></section>}
     <div className="filters">
       <label className="filter-search"><Search size={17}/><input aria-label="筛选算法" placeholder="筛选算法…" value={filter} onChange={e=>setFilter(e.target.value)}/></label>

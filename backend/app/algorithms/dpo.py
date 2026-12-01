@@ -47,6 +47,7 @@ def run(params, trace):
     policy = reference.copy()
     initial_probs = softmax(policy)
     fixed_probs = softmax(reference)
+    fixed_log = log_softmax(reference)
     pairs = PAIRS + [(0, 1, 2), (1, 1, 0)] if params["dataset"] == "conflict" else PAIRS
     selected_prompt = int(params["prompt"])
     curve = []
@@ -57,6 +58,9 @@ def run(params, trace):
         if step == 0 or step == params["steps"] or step % 2 == 0:
             current_probs = softmax(policy)
             current_pairs = [r for r in records if r["prompt"] == selected_prompt]
+            prompt_probs = current_probs[selected_prompt]
+            reference_probs = fixed_probs[selected_prompt]
+            implicit_reward = params["beta"] * (log_softmax(policy[selected_prompt]) - fixed_log[selected_prompt])
             metrics = {"更新次数": step, "DPO Loss": loss, "Beta": params["beta"],
                        "平均 Preference Margin": float(np.mean([r["preference_margin"] for r in records])),
                        "梯度 L2 范数": float(np.linalg.norm(gradient))}
@@ -64,13 +68,14 @@ def run(params, trace):
                 "用当前策略相对冻结参考的对数概率差计算每个偏好对的真实损失。", {
                     "prompt": PROMPTS[selected_prompt], "policy_logits": policy, "reference_logits": reference,
                     "policy_probabilities": current_probs, "reference_probabilities": fixed_probs,
-                    "pairs": records, "gradient": gradient,
+                    "pairs": records, "gradient": gradient, "implicit_reward": implicit_reward,
                     "views": [
                         view("line", "DPO Loss · 全部偏好对", xLabel="更新次数", yLabel="Loss",
                              series=[{"name": "DPO Loss", "points": curve}]),
-                        view("table", PROMPTS[selected_prompt], columns=["候选回答", "冻结参考 / 起点", "当前策略"],
-                             rows=[[text, float(pr), float(pp)] for text,pr,pp in
-                                   zip(RESPONSES[selected_prompt],fixed_probs[selected_prompt],current_probs[selected_prompt])]),
+                        view("bars", "隐式奖励 · β(log π − log 参考)", values=implicit_reward,
+                             labels=[f"候选 {i+1}" for i in range(len(prompt_probs))]),
+                        view("table", PROMPTS[selected_prompt], columns=["候选回答", "冻结参考 / 起点", "当前策略", "隐式奖励"],
+                             rows=list(zip(RESPONSES[selected_prompt], reference_probs, prompt_probs, implicit_reward))),
                         view("table", "Chosen / Rejected 的 Log Probability",
                              columns=["Chosen", "Rejected", "策略 log p+", "策略 log p−", "参考 log p+", "参考 log p−",
                                       "Margin", "Loss"],
@@ -78,7 +83,7 @@ def run(params, trace):
                                     r["policy_chosen"], r["policy_rejected"], r["ref_chosen"], r["ref_rejected"],
                                     r["preference_margin"], r["loss"]] for r in current_pairs]),
                     ],
-                }, metrics, event_type="complete" if step == params["steps"] else "state")
+                }, metrics, event_type="complete" if step == params["steps"] else "policy_update" if step else "state")
         if step < params["steps"]:
             policy -= params["rate"] * gradient
     return {"initial_policy": initial_probs, "policy": current_probs, "reference": fixed_probs,

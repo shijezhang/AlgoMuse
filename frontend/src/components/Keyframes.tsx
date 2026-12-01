@@ -3,7 +3,7 @@ import type { TraceEvent } from '../engine/types';
 
 const markerTypes = new Set([
   'complete','termination','partition','sort_pass','centroid_update','module','policy_update','tool_call',
-  'fit','normalization','rotation','filter','sample','training_checkpoint','memory_event','retrieval',
+  'backprop','weight_update','attention_weights','prefill','decode','fit','normalization','rotation','filter','sample','training_checkpoint','memory_event','retrieval',
 ]);
 
 export function Keyframes({events,step,disabled,jump}: {

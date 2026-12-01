@@ -58,7 +58,7 @@ function ComparisonResults({entries,detail}: {entries:Compared[];detail:Detail})
     </div>
     <div className="compare-views">{entries.map(({run,label},i)=><div className="compare-visual" key={i}>
       <h4>{label}</h4><small>{frames[i] ? frames[i].step+1 : 0} / {run.events.length} · {frames[i]?.phase}</small>
-      {visuals[i] && <Visualization data={visuals[i]} compact/>}
+      {visuals[i] && <Visualization data={visuals[i]} compact={!["text","table"].includes(visuals[i].kind)}/>}
     </div>)}</div>
     <div className="data-scroll"><table className="data-table"><thead><tr><th>最终指标</th>{entries.map(({label},i)=><th key={i}>{label}</th>)}</tr></thead>
     <tbody>{metrics.map(metric=><tr key={metric}><th scope="row">{metric}</th>{entries.map(({run},i)=><td key={i}>{show(run.result.metrics?.[metric])}</td>)}</tr>)}

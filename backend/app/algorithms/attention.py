@@ -69,10 +69,10 @@ def run(params, trace):
                       connections(f"Head {head} · 应用 Mask", masked_scores, scale="diverging")],
         }, {**head_metrics, "被遮挡位置": int(mask.sum())})
 
-        weight_view = connections(f"Head {head} · 注意力权重", weights, scale="probability", selectable=True)
+        weight_view = connections(f"Head {head} · 注意力权重", weights, scale="probability", selectable=True, masked=mask, rowLabel="Query", columnLabel="Key")
         trace.emit("逐行 Softmax", "将每个 Query 对各 Key 的分数归一化为概率分布。选择一行可检查对应 Token。", {
             "head": head, "weights": weights, "row_sums": weights.sum(axis=1), "views": [weight_view],
-        }, head_metrics)
+        }, {**head_metrics, "归一化行数": token_count}, event_type="attention_weights")
         trace.emit("加权求和", "将注意力权重与 Value 相乘，得到该 Head 在每个位置的输出向量。", {
             "head": head, "weights": weights, "output": output,
             "views": [weight_view, tokens(f"Head {head} · 加权 Value", output)],
@@ -87,7 +87,7 @@ def run(params, trace):
     trace.emit("拼接与输出投影", "沿特征维拼接各 Head，再右乘 W_O 得到最终表示。", {
         "concatenated": joined, "W_O": wo, "output": result,
         "views": [tokens("多头注意力输出", result), *[
-            connections(f"Head {i + 1} · 注意力权重", weights, scale="probability", selectable=True)
+            connections(f"Head {i + 1} · 注意力权重", weights, scale="probability", selectable=True, masked=mask, rowLabel="Query", columnLabel="Key")
             for i, weights in enumerate(attention_matrices)
         ]],
     }, metrics, event_type="complete")

@@ -466,3 +466,35 @@ kbd {font: .73rem var(--mono); display:inline-flex; align-items:center; gap:2px;
 .learning-card li a:hover {color:var(--accent)}
 .learning-card li label {float:right;display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:.8rem}
 @media(max-width:685px) {.learning-paths {grid-template-columns:1fr}}
+
+/* Chart reading, parameter layout and gallery selection */
+:root {--plot-1:#a394fc;--plot-2:#5fdbb0;--plot-3:#6cb3f8;--plot-4:#f4ae71;--plot-5:#f083b8;--plot-6:#d4cd68}
+:root[data-theme=light] {--plot-1:#6b46bd;--plot-2:#14795b;--plot-3:#2364a2;--plot-4:#a04c19;--plot-5:#a13a75;--plot-6:#7c6910}
+.gallery-switcher {display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.gallery-switcher a {font-size:.82rem;padding:3px 8px;border:1px solid var(--border);border-radius:6px;color:var(--muted)}
+.gallery-switcher a:hover,.gallery-switcher a.active {color:var(--text);border-color:var(--gallery,var(--accent));background:var(--surface-raised)}
+.parameter-seed {padding:10px 12px;border-top:1px solid var(--border-soft)}
+.field small {overflow-wrap:anywhere}
+.experiment-status {flex-wrap:wrap}
+.experiment-status small {overflow-wrap:anywhere}
+.grid-tools,.section-head .record-actions {flex-wrap:wrap}
+.heatmap caption {text-align:left;color:var(--muted);font-size:.75rem;margin-bottom:3px}
+.heatmap .masked-cell {background:repeating-linear-gradient(135deg,var(--surface) 0 4px,var(--border-soft) 4px 5px)!important;color:var(--dim)}
+.heatmap th:first-child {position:sticky;left:0;background:var(--surface);z-index:1}
+.heatmap td {font-variant-numeric:tabular-nums}
+.canvas-scroll {min-width:0;overflow:auto}
+.canvas-zoom {display:flex;gap:7px;align-items:center;justify-content:end;font-size:.8rem;color:var(--muted);margin:5px 0}
+.canvas-zoom select {padding-block:3px}
+.expanded .canvas-scroll[tabindex] .visual-panel>.chart-svg {max-height:none}
+.knowledge-panel .empty-inline button {margin-inline-start:8px}
+@media(max-width:685px) {
+  .section-head:has(.record-actions) {flex-wrap:wrap}
+  .expanded .canvas-figure {min-height:220px}
+}
+.storage-notice {margin:12px auto}
+.legend i.legend-dashed {width:13px;height:0;border-top:2px dashed;border-radius:0}
+@media(max-width:480px) {
+  .lab-bookmark {padding-inline:9px}
+  .lab-bookmark span {display:none}
+  .chart-svg .axis-value {font-size:15px}
+}

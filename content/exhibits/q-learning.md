@@ -8,7 +8,7 @@ $$
 Q(s,a)\leftarrow Q(s,a) + \alpha\left[r+\gamma(1-\mathbf 1_{\mathrm{terminal}})\max_{a'}Q(s',a')-Q(s,a)\right].
 $$
 
-Learning Rate $\alpha$ 决定每步更新幅度，Gamma $\gamma$ 调节未来回报的权重，Epsilon $\epsilon$ 是随机探索的概率。训练时用固定或衰减的 $\epsilon$ 产生动作，利用时在并列最佳动作中随机选择；学习目标始终取后继状态最大 Q，因此这是 off-policy 学习。真正抵达终点时后继价值为 0。画布记录首回合的单步更新、整段训练检查点与固定并列顺序的贪心评估。
+Learning Rate $\alpha$ 决定每步更新幅度，Gamma $\gamma$ 调节未来回报的权重，Epsilon $\epsilon$ 是随机探索的概率。训练时用固定或衰减的 $\epsilon$ 产生动作，利用时在并列最佳动作中随机选择。学习目标始终取后继状态最大 Q，因此这是 off-policy 学习。真正抵达终点时后继价值为 0。画布记录首回合的单步更新、整段训练检查点与固定并列顺序的贪心评估。
 
 ## 和策略优化的关系
 
