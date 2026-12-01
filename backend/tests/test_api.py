@@ -20,7 +20,7 @@ def test_catalog_and_source():
     health = client.get("/api/health").json()
     catalog = client.get("/api/catalog").json()
     assert len(catalog["galleries"]) == 6
-    assert health["exhibit_count"] == len(catalog["exhibits"]) == 20
+    assert health["exhibit_count"] == len(catalog["exhibits"]) == 26
     previews = client.get("/api/previews").json()
     for exhibit in catalog["exhibits"]:
         identifier = exhibit["id"]

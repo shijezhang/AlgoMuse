@@ -94,7 +94,7 @@ test('注意力可切换因果遮罩并查看 Query 分布', async ({page})=>{
 
 test('六大展馆的学习顺序与目录筛选', async ({page})=>{
   await page.setViewportSize({width:390,height:844});
-  const galleries = {'classical':3,'machine-learning':4,'deep-learning':3,'llm':4,'post-training':4,'agent':2};
+  const galleries = {'classical':3,'machine-learning':5,'deep-learning':4,'llm':6,'post-training':5,'agent':3};
   for (const [id,count] of Object.entries(galleries)) {
     await page.goto('/galleries/'+id);
     await expect(page.locator('.roadmap li')).toHaveCount(count);
@@ -104,7 +104,7 @@ test('六大展馆的学习顺序与目录筛选', async ({page})=>{
   await page.getByLabel('筛选算法').fill('不匹配');
   await expect(page.getByText('没有符合筛选条件的展品。')).toBeVisible();
   await page.getByLabel('筛选算法').fill('Agent');
-  await expect(page.locator('.exhibit-card')).toHaveCount(1);
+  await expect(page.locator('.exhibit-card')).toHaveCount(2);
   await page.emulateMedia({colorScheme:'light'});
   await page.getByLabel('界面主题').selectOption('system');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');

@@ -7,7 +7,7 @@ function parsedGrid(value: string) {
   return value.trim().split('\n').map(row=>row.trim().split(/\s+/).flatMap(word=>/^[S#G.0-9]$/.test(word)?[word]:word.split('')));
 }
 
-function GridEditor({value,onChange}: {value:string;onChange:(value:string)=>void}) {
+function GridEditor({value,onChange,weighted}: {value:string;onChange:(value:string)=>void;weighted:boolean}) {
   const [tool,setTool] = useState('#');
   const [weight,setWeight] = useState('5');
   const cells = parsedGrid(value);
@@ -22,7 +22,7 @@ function GridEditor({value,onChange}: {value:string;onChange:(value:string)=>voi
   }
   return <details className="parameter-editor"><summary><LocateFixed size={15}/> 网格编辑器 <ChevronDown size={14}/></summary>
     <div className="grid-tools"><select aria-label="地图画笔" value={tool} onChange={e=>setTool(e.target.value)}>
-      <option value="#">障碍</option><option value=".">空地</option><option value="S">起点</option><option value="G">终点</option><option value="weight">权重</option></select>
+      <option value="#">障碍</option><option value=".">空地</option><option value="S">起点</option><option value="G">终点</option>{weighted && <option value="weight">权重</option>}</select>
       {tool==='weight' && <input type="number" min="0" max="9" aria-label="地形权重" value={weight} onChange={e=>setWeight(String(Math.min(9,Math.max(0,Math.round(Number(e.target.value))))))}/>}</div>
     {editable ? <div className="grid-editor" style={{gridTemplateColumns:`repeat(${cells[0].length}, minmax(20px,1fr))`}}>
       {cells.flatMap((row,r)=>row.map((item,c)=><button type="button" key={`${r}-${c}`} aria-label={`地图第 ${r+1} 行第 ${c+1} 列 ${item}`}
@@ -31,28 +31,42 @@ function GridEditor({value,onChange}: {value:string;onChange:(value:string)=>voi
   </details>;
 }
 
-function PointEditor({value,onChange}: {value:string;onChange:(value:string)=>void}) {
+function PointEditor({value,onChange,requireLabels}: {value:string;onChange:(value:string)=>void;requireLabels:boolean}) {
   const raw = value.trim().split(/[;\n]/).map(line=>line.trim()).filter(Boolean);
   const points = raw.map((line,index)=>({values:line.split(/[\s,]+/).map(Number),index})).filter(p=>p.values.length>=2 && p.values.every(Number.isFinite));
   const max = Math.max(5,...points.flatMap(p=>p.values.slice(0,2).map(Math.abs)));
   const [group,setGroup] = useState('0');
-  const [remove,setRemove] = useState(false);
-  const labeled = points.some(p=>p.values.length>=3);
+  const [mode,setMode] = useState<'add'|'move'|'remove'>('add');
+  const [selected,setSelected] = useState<number|null>(null);
+  const labeled = requireLabels || points.some(p=>p.values.length>=3);
   return <details className="parameter-editor"><summary><Pencil size={15}/> 散点编辑器 <ChevronDown size={14}/></summary>
-    <div className="grid-tools"><button type="button" className="button secondary small" aria-pressed={!remove} onClick={()=>setRemove(false)}>添加</button><button type="button" className="button secondary small" aria-pressed={remove} onClick={()=>setRemove(true)}>删除</button>
-      {labeled && <select value={group} aria-label="数据类别" onChange={e=>setGroup(e.target.value)}><option value="0">类别 0</option><option value="1">类别 1</option></select>}</div>
-    <svg viewBox="0 0 240 150" className="points-editor" role="img" aria-label="点击散点图编辑数据" onClick={e=>{
-      if(remove) return;
+    <div className="grid-tools">{([['add','添加'],['move','移动'],['remove','删除']] as const).map(([key,label])=>
+      <button key={key} type="button" className="button secondary small" aria-pressed={mode===key}
+        onClick={()=>{setMode(key);setSelected(null);}}>{label}</button>)}
+      {labeled && mode==='add' && <select value={group} aria-label="数据类别" onChange={e=>setGroup(e.target.value)}><option value="0">类别 0</option><option value="1">类别 1</option></select>}</div>
+    <svg viewBox="0 0 240 150" preserveAspectRatio="none" className="points-editor" role="img" aria-label="点击散点图编辑数据" onClick={e=>{
+      if(mode==='remove' || (mode==='move' && selected===null)) return;
       const bounds = e.currentTarget.getBoundingClientRect();
       const x = (e.clientX-bounds.left)/bounds.width*2*max-max;
       const y = max-(e.clientY-bounds.top)/bounds.height*2*max;
-      onChange([...raw,`${x.toFixed(2)} ${y.toFixed(2)}${labeled?' '+group:''}`].join('\n'));
+      const coords = `${x.toFixed(2)} ${y.toFixed(2)}`;
+      if (selected===null) onChange([...raw,coords+(labeled?' '+group:'')].join('\n'));
+      else {
+        const tail=raw[selected]?.split(/[\s,]+/).slice(2).join(' ');
+        onChange(raw.map((line,i)=>i===selected?coords+(tail?' '+tail:''):line).join('\n'));
+        setSelected(null);
+      }
     }}>
       <path d="M0 75H240 M120 0V150" stroke="var(--border)"/>
       {points.map(({values:[x,y,label],index})=><circle key={index} cx={(x+max)/(2*max)*240} cy={(max-y)/(2*max)*150} r="6"
-        fill={label===1?'var(--highlight)':'var(--accent)'} onClick={e=>{if(remove){e.stopPropagation();onChange(raw.filter((_,i)=>i!==index).join('\n'));}}}/>)}
+        fill={label===1?'var(--highlight)':'var(--accent)'} stroke={selected===index?'var(--text)':undefined} strokeWidth={2}
+        onClick={e=>{
+          e.stopPropagation();
+          if(mode==='remove') onChange(raw.filter((_,i)=>i!==index).join('\n'));
+          if(mode==='move') setSelected(index);
+        }}/>)}
     </svg>
-    <small>点击空白位置添加，或在删除模式点击已有点。也可直接编辑上方坐标。</small>
+    <small>{mode==='move'?(selected===null?'先选择一个已有点。':'再点击目标空白位置。'):'点击图中位置编辑，也可直接修改上方坐标。'}</small>
   </details>;
 }
 
@@ -106,8 +120,8 @@ function Field({field,value,change}: {field:Parameter;value:ParamValue;change:(v
   }
   return <div className={`field field-${field.kind}`}>
     <label htmlFor={id}>{field.label}</label>{input}<small>{field.help}</small>
-    {field.kind==='grid' && <GridEditor value={String(value)} onChange={change}/>}
-    {field.kind==='points' && <PointEditor value={String(value)} onChange={change}/>}
+    {field.kind==='grid' && <GridEditor value={String(value)} onChange={change} weighted={field.options.weight!=='false'}/>}
+    {field.kind==='points' && <PointEditor value={String(value)} onChange={change} requireLabels={field.options.labeled==='true'}/>}
     {field.kind==='image' && <ImageInput onChange={change}/>}
   </div>;
 }

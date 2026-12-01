@@ -107,12 +107,13 @@ function LineChart({data, compact}: {data: Line; compact?: boolean}) {
 
 function ScatterChart({data, compact}: {data: Scatter; compact?: boolean}) {
   const c = coordinate([...data.points.map(p=>[p.x,p.y] as Pair), ...(data.lines ?? []).flatMap(s=>s.points)], data.domain, data.equalAspect);
-  return <Svg title={data.title}>
+  const legend = new Map(data.lines?.flatMap((line, i) => line.legend === false ? [] : [[line.name, color(line.group ?? i)] as const]));
+  return <><Svg title={data.title}>
     {data.regions?.map((region,i)=><rect key={i} x={c.x(region.x)} y={c.y(region.y+region.height)}
       width={c.x(region.x+region.width)-c.x(region.x)} height={c.y(region.y)-c.y(region.y+region.height)}
       fill={color(region.group)} fillOpacity=".14"/>)}
     <Axes c={c}/>
-    {data.lines?.map((s,i)=><polyline key={s.name} points={polyline(s.points,c)} fill="none" stroke={color(i)} strokeWidth="2.5">
+    {data.lines?.map((s,i)=><polyline key={i} points={polyline(s.points,c)} fill="none" stroke={color(s.group ?? i)} strokeWidth="2.5" strokeDasharray={s.dash ? "5 3" : undefined}>
       <title>{s.name}</title></polyline>)}
     {data.points.map((p,i) => {
       const x = c.x(p.x), y = c.y(p.y);
@@ -121,7 +122,7 @@ function ScatterChart({data, compact}: {data: Scatter; compact?: boolean}) {
         ? <rect key={i} x={x-4.5} y={y-4.5} width="9" height="9" fill={color(p.group)} stroke="var(--text)"><title>{label}</title></rect>
         : <circle key={i} cx={x} cy={y} r={compact ? 5 : 4} fill={color(p.group)} stroke={p.group === 1 ? 'var(--text)' : 'var(--surface)'}><title>{label}</title></circle>;
     })}
-  </Svg>;
+  </Svg>{data.legend && !compact && <div className="legend">{[...legend].map(([name, ink]) => <span key={name}><i style={{background:ink}}/>{name}</span>)}</div>}</>;
 }
 
 function Heatmap({data, compact}: {data: Matrix; compact?: boolean}) {
@@ -166,8 +167,8 @@ function GridChart({data,compact}: {data:Grid;compact?:boolean}) {
     <div className="algo-grid" role="img" aria-label={data.title}
       style={{gridTemplateColumns:`repeat(${data.cells[0]?.length || 1}, minmax(${compact ? '3px' : '19px'}, 1fr))`}}>
       {data.cells.flatMap((row,r)=>row.map((state,c)=><span className={`tile tile-${state}`} key={`${r}-${c}`}
-        title={`${r}, ${c} · ${stateLabels[state] ?? state}${data.weights?.[r]?.[c] != null ? ' · 权重 '+data.weights[r][c] : ''}`}>
-        {!compact && (stateSymbols[state] || (data.weights?.[r]?.[c] != null && data.weights[r][c] !== 1 ? data.weights[r][c] : ''))}
+        title={`${r}, ${c} · ${stateLabels[state] ?? state}${data.weights?.[r]?.[c] != null ? ' · '+(data.weightLabel ?? '权重')+' '+show(data.weights[r][c]) : ''}`}>
+        {!compact && (data.labels ? data.labels[r]?.[c] || stateSymbols[state] : (stateSymbols[state] || (data.weights?.[r]?.[c] != null && data.weights[r][c] !== 1 ? data.weights[r][c] : '')))}
       </span>))}
     </div>
     {!compact && <div className="legend grid-legend">{Object.entries(stateLabels).filter(([key])=>key!=='empty').map(([key,label])=><span key={key}><i className={`tile tile-${key}`}>{stateSymbols[key]}</i>{label}</span>)}</div>}

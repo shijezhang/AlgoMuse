@@ -141,7 +141,7 @@ def exhibit_knowledge(exhibit_id: str) -> dict:
     return {"markdown": path.read_text(encoding="utf-8"), "source": exhibit.source()}
 
 
-@lru_cache(maxsize=24)
+@lru_cache(maxsize=len(REGISTRY))
 def preview(exhibit_id: str) -> list:
     run = execute(exhibit_or_404(exhibit_id), {}, 42)
     key = exhibit_or_404(exhibit_id).preview
