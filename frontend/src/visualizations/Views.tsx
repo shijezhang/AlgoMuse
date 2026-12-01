@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Copy } from 'lucide-react';
 import type { Bars, Cells, Flow, Grid, Line, Matrix, Pair, Scatter, Tokens, Tree, View } from '../engine/types';
 
-const colors = ['#a394fc', '#5fdbb0', '#6cb3f8', '#f4ae71', '#f083b8', '#d4cd68'];
+const colors = ['var(--plot-1)', 'var(--plot-2)', 'var(--plot-3)', 'var(--plot-4)', 'var(--plot-5)', 'var(--plot-6)'];
 const color = (index = 0) => colors[((index % colors.length) + colors.length) % colors.length];
 const W = 600;
 const H = 270;

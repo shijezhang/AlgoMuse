@@ -93,6 +93,16 @@ test('注意力可切换因果遮罩并查看 Query 分布', async ({page})=>{
   await expect(page.getByRole('heading',{name:'实验参数'})).toBeVisible();
 });
 
+test('实验导航与决策树并排显示使用布局断点的初始状态', async ({page}) => {
+  for (const width of [685, 686, 1080, 1081]) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/exhibits/decision-tree');
+    const navigation = page.getByRole('navigation', {name: '展品导航'});
+    await expect(navigation).toHaveCount(width >= 686 ? 1 : 0);
+    await expect(page.getByRole('button', {name: '并排查看'})).toHaveAttribute('aria-pressed', String(width >= 1081));
+  }
+});
+
 test('展馆按目录呈现学习顺序并支持目录筛选', async ({page, request})=>{
   await page.setViewportSize({width:390,height:844});
   const response = await request.get('/api/catalog');

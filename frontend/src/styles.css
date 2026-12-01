@@ -4,6 +4,8 @@
   --border:#2b2a38; --border-soft:#242431; --text:#f4f2fa; --muted:#b3afc4; --dim:#8e8ba2;
   --accent:#b9a7fc; --accent-ink:#191328; --logo-ink:#1a1329; --highlight:#f2b888;
   --success:#7ce0b5; --danger:#ff9d99; --focus:#cabaff; --contour:#64578e;
+  --plot-1:#a394fc; --plot-2:#5fdbb0; --plot-3:#6cb3f8; --plot-4:#f4ae71; --plot-5:#f083b8; --plot-6:#d4cd68;
+  --lab-nav-default:1; --lab-dual-default:1;
   --sans: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --mono:"SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-family:var(--sans); font-size:16px; font-synthesis:none;
@@ -356,7 +358,8 @@ kbd {font: .73rem var(--mono); display:inline-flex; align-items:center; gap:2px;
   .lab-layout .lab-settings,.lab-layout.sidebar-closed .lab-settings {grid-column:2;grid-row:auto}
   .lab-layout .knowledge-panel,.lab-layout.sidebar-closed .knowledge-panel {grid-column:1/-1;grid-row:auto}
 }
-@media(max-width:685px) {
+@media(width < 686px) {
+  :root {--lab-nav-default:0}
   .hero {grid-template-columns:minmax(0,1fr);gap:24px;padding:36px 0}
   .hero h1 {font-size:clamp(3.7rem,12vw,5.2rem);margin-block:11px 16px}
   .hero-copy>p {font-size:1rem}
@@ -406,4 +409,7 @@ kbd {font: .73rem var(--mono); display:inline-flex; align-items:center; gap:2px;
 .canvas-dual .visual-panel {border:1px solid var(--border);padding:6px;border-radius:6px}
 .visual-panel {min-width:0}
 .visual-panel h3 {color:var(--muted);font-size:.81rem;padding:2px 4px 7px}
-@media(max-width:1080px) { .canvas-dual {grid-template-columns:minmax(0,1fr)} }
+@media(width < 1081px) {
+  :root {--lab-dual-default:0}
+  .canvas-dual {grid-template-columns:minmax(0,1fr)}
+}

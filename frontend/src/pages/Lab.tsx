@@ -22,14 +22,15 @@ const jobStatus = {
 };
 
 type Draft = {params: Params; seed: number | string};
+const layoutDefault = (property: '--lab-nav-default' | '--lab-dual-default') =>
+  getComputedStyle(document.documentElement).getPropertyValue(property).trim() === '1';
 
 function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const gallery = catalog.galleries.find(g=>g.id===detail.gallery);
-  const saved = usePreferences.getState().experiments[detail.id];
-  const [{params, seed}, setDraft] = useState<Draft>(() => ({
-    params: {...defaults(detail), ...saved?.params},
-    seed: saved?.seed ?? experimentSeed.default,
-  }));
+  const [{params, seed}, setDraft] = useState<Draft>(() => {
+    const saved = usePreferences.getState().experiments[detail.id];
+    return {params: {...defaults(detail), ...saved?.params}, seed: saved?.seed ?? experimentSeed.default};
+  });
   const [run,setRun] = useState<Run|null>(null);
   const [step,setStep] = useState(0);
   const [playing,setPlaying] = useState(false);
@@ -38,10 +39,10 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const busy = stage ? jobStatus[stage] : '';
   const [dirty,setDirty] = useState(false);
   const [expanded,setExpanded] = useState(false);
-  const [sidebar,setSidebar] = useState(()=>window.matchMedia('(min-width: 686px)').matches);
+  const [sidebar,setSidebar] = useState(() => layoutDefault('--lab-nav-default'));
   const [tab,setTab] = useState<typeof tabs[number]['id']>('knowledge');
   const [selectedVisual,setSelectedVisual] = useState<string|null>(null);
-  const [dual,setDual] = useState(()=>detail.id==='decision-tree' && window.matchMedia('(min-width: 1081px)').matches);
+  const [dual,setDual] = useState(() => detail.id === 'decision-tree' && layoutDefault('--lab-dual-default'));
   const favorite = usePreferences(s=>s.favorites.includes(detail.id));
   const toggle = usePreferences(s=>s.toggleFavorite);
   const knowledge = useQuery({queryKey:['knowledge',detail.id],queryFn:()=>api.knowledge(detail.id)});
