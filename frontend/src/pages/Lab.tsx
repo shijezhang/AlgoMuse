@@ -12,6 +12,7 @@ import { Parameters } from '../components/Parameters';
 import { Compare } from '../components/Comparison';
 import { SnapshotPanel } from '../components/Snapshots';
 import { Keyframes } from '../components/Keyframes';
+import { RelatedLearning } from '../components/Learning';
 import { Markdown, Source } from '../components/Knowledge';
 import { show, Visualization } from '../visualizations/Views';
 
@@ -156,6 +157,7 @@ function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail
           {tabs.map(({id,name,icon:Icon})=><button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{name}</button>)}
         </div>
         {(tab==='knowledge'||tab==='source') && !knowledge.data && <p className="empty-inline" role={knowledge.error?'alert':'status'}>{knowledge.error?.message??'正在读取内容…'}</p>}
+        {tab==='knowledge' && <RelatedLearning catalog={catalog} detail={detail}/>}
         {tab==='knowledge' && knowledge.data && <Markdown data={knowledge.data}/>}
         {tab==='source' && knowledge.data && <Source data={knowledge.data} event={frame}/>}
         {tab==='trace' && <TracePanel frame={frame} events={events} jump={jump}/>}

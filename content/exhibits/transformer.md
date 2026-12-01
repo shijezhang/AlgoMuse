@@ -21,6 +21,10 @@ $$
 
 默认权重由种子产生且未经训练，概率只能反映当前矩阵运算。合成训练预设固定 Embedding 和 Decoder 块，用递增序列的下一个 ID 作为训练标签，仅以交叉熵更新输出投影。查看训练 Loss，再切到最后位置的预测分布，观察读出如何改变。这项实验只验证输出层学习机制。
 
+## 常见误区 · Transformer 层只有 Attention 吗？
+
+Attention 负责跨位置混合信息，FFN 对每个位置单独变换特征。残差、归一化和输出投影也会改变结果。用关键事件查看同一输入经过「因果注意力」和「FFN 与残差」的形状。形状相同仍可能有完全不同的数值。这个展品使用 Decoder-only 结构，原始 Transformer 同时包含 Encoder 和 Decoder。
+
 ## 参考资料
 
 - [Vaswani 等，Attention Is All You Need](https://arxiv.org/abs/1706.03762)

@@ -54,3 +54,25 @@ def test_comparison_and_reported_validation():
 def test_request_bounds():
     assert client.post("/api/exhibits/sorting/runs", content=b"x" * 300_001).status_code == 413
     assert client.post("/api/exhibits/sorting/runs", json={}, headers={"Origin": "https://example.com"}).status_code == 403
+
+
+def test_learning_paths_and_relationships_reference_registered_exhibits():
+    catalog = client.get("/api/catalog").json()
+    exhibit_ids = {item["id"] for item in catalog["exhibits"]}
+    paths = catalog["learning_paths"]
+    assert len({path["id"] for path in paths}) == len(paths) == 4
+    assert set().union(*(set(path["steps"]) for path in paths)) == exhibit_ids
+    for path in paths:
+        assert len(path["steps"]) == len(set(path["steps"]))
+    details = {identifier: client.get(f"/api/exhibits/{identifier}").json() for identifier in exhibit_ids}
+    for identifier, detail in details.items():
+        relations = detail["relationships"]
+        assert set(relations) == {"prerequisites", "next_steps", "comparisons", "applications"}
+        assert any(relations.values())
+        for targets in relations.values():
+            assert set(targets) <= exhibit_ids - {identifier}
+            assert len(set(targets)) == len(targets)
+        for prerequisite in relations["prerequisites"]:
+            assert identifier in details[prerequisite]["relationships"]["next_steps"]
+    transformer = details["transformer"]["relationships"]
+    assert "self-attention" in transformer["prerequisites"] and "rope" in transformer["next_steps"]

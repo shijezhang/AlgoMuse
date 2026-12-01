@@ -81,8 +81,9 @@ export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}
     return ()=>window.removeEventListener('keydown',open);
   },[]);
   useEffect(()=>{
-    if (location.hash) requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
-    else window.scrollTo(0,0);
+    if (!location.hash) { window.scrollTo(0,0); return; }
+    const frame = requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
+    return ()=>cancelAnimationFrame(frame);
   },[location]);
   return <>
     <a className="skip-link" href="#main-content">跳至主要内容</a>
@@ -93,6 +94,7 @@ export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}
           <NavLink to="/" end onClick={()=>setNav(false)}>首页</NavLink>
           <Link to="/#galleries" onClick={()=>setNav(false)}>展馆</Link>
           <NavLink to="/exhibits" end onClick={()=>setNav(false)}>算法目录</NavLink>
+          <NavLink to="/learning" onClick={()=>setNav(false)}>学习路径</NavLink>
           <NavLink to="/collection" onClick={()=>setNav(false)}><Bookmark size={15}/> 我的收藏</NavLink>
         </nav>
         <div className="header-actions">

@@ -12,6 +12,10 @@ Prefill 处理 Prompt 的所有位置，同时得到第一项下一 Token 预测
 
 界面还显示本机单次矩阵前向测量的毫秒数，不含回放与网络，包含 Python 调度、NumPy 操作和缓存复制。小模型中计时受系统调度和调用开销影响。重复改变 Prompt 长度时，优先用实际 MAC 和缓存字节比较增长趋势。
 
+## 常见误区 · 缓存会省掉后续的 Attention 吗？
+
+历史 Token 的层激活与 K/V 投影可以复用。新 Token 仍要计算 Q、K、V，并用新 Q 与可见的历史 K 打分并汇聚 V。缓存减少了重复算术，同时增加随上下文长度增长的 K/V 存储和读取。增加生成长度，比较 MAC、字节数和两条路径的 Logits 差值。
+
 ## 参考资料
 
 - [Vaswani 等，Attention Is All You Need](https://arxiv.org/abs/1706.03762)

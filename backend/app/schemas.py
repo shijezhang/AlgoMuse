@@ -32,9 +32,17 @@ class GallerySummary(BaseModel):
     roadmap: list[str]
 
 
+class LearningPath(BaseModel):
+    id: str
+    title: str
+    description: str
+    steps: list[str]
+
+
 class CatalogResponse(BaseModel):
     galleries: list[GallerySummary]
     exhibits: list[ExhibitSummary]
+    learning_paths: list[LearningPath]
 
 
 class ParameterSchema(BaseModel):
@@ -49,11 +57,19 @@ class ParameterSchema(BaseModel):
     options: dict[str, str]
 
 
+class Relationships(BaseModel):
+    prerequisites: list[str]
+    next_steps: list[str]
+    comparisons: list[str]
+    applications: list[str]
+
+
 class ExhibitDetail(ExhibitSummary):
     params: list[ParameterSchema]
     presets: dict[str, dict[str, Any]]
     compare_key: str | None
     compare_options: list[str]
+    relationships: Relationships
 
 
 class SourceFile(BaseModel):

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { Shell } from './components/Shell';
+import { LearningPaths } from './components/Learning';
 import { api } from './engine/api';
 import type { Catalog } from './engine/types';
 import { Collection, Directory, Home } from './pages/Museum';
@@ -34,6 +35,7 @@ function App() {
     <Route path="/galleries/:id" element={<GalleryRoute catalog={catalog}/>}/>
     <Route path="/exhibits" element={<Directory catalog={catalog}/>}/>
     <Route path="/exhibits/:id" element={<Lab catalog={catalog}/>}/>
+    <Route path="/learning" element={<LearningPaths catalog={catalog}/>}/>
     <Route path="/experiments" element={<Experiments catalog={catalog}/>}/>
     <Route path="/collection" element={<Collection catalog={catalog}/>}/>
     <Route path="*" element={<NotFound/>}/>

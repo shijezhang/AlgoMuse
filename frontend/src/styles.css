@@ -434,3 +434,35 @@ kbd {font: .73rem var(--mono); display:inline-flex; align-items:center; gap:2px;
 .keyframe-track {grid-column:1/-1;position:relative;border-top:1px solid var(--border);margin:0 4px 5px;height:4px}
 .keyframe-track i {position:absolute;height:6px;width:2px;top:-1px;background:var(--contour);transform:translateX(-50%)}
 .keyframe-track i.current {width:4px;background:var(--accent)}
+
+/* Learning paths and related exhibits */
+.related-learning {margin:12px 13px 0;border:1px solid var(--border);border-radius:8px}
+.related-learning summary {display:flex;gap:8px;align-items:center;padding:9px 10px;cursor:pointer;color:var(--text);font-size:.86rem}
+.related-learning summary::after {content:'+';margin-left:auto;color:var(--muted)}
+.related-learning[open] summary::after {content:'−'}
+.related-body {padding:0 11px 10px}
+.related-body dl {display:grid;gap:8px;margin:8px 0}
+.related-body dl>div {display:grid;gap:5px}
+.related-body dt {font-size:.8rem;color:var(--muted)}
+.related-body dd {display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.related-body dd a {padding:2px 8px;border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:.82rem}
+.related-body dd a:hover {background:var(--surface-hover)}
+.related-routes {margin-top:12px}
+.related-routes h3 {font-size:.9rem;margin-bottom:5px}
+.related-route {padding:7px 0;border-top:1px solid var(--border-soft)}
+.related-route p {display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:0;font-size:.82rem;color:var(--muted)}
+.related-route p a {color:var(--accent)}
+.learning-paths {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.learning-card {scroll-margin-top:84px;min-width:0;border:1px solid var(--border);background:var(--surface);border-radius:12px;overflow:hidden}
+.learning-heading {padding:16px;background:var(--surface-raised)}
+.learning-heading h2 {font-size:1.13rem}
+.learning-heading p {color:var(--muted);font-size:.9rem;margin:7px 0}
+.learning-heading label {font-size:.79rem;color:var(--muted)}
+.learning-heading progress {display:block;width:100%;height:8px;margin-top:5px;accent-color:var(--accent)}
+.learning-card ol {padding:0 15px 0 38px;margin:0}
+.learning-card li {padding:9px 0;border-bottom:1px solid var(--border-soft)}
+.learning-card li:last-child {border:0}
+.learning-card li::marker {color:var(--muted);font-family:var(--mono);font-size:.78rem}
+.learning-card li a:hover {color:var(--accent)}
+.learning-card li label {float:right;display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:.8rem}
+@media(max-width:685px) {.learning-paths {grid-template-columns:1fr}}

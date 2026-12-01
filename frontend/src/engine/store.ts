@@ -4,13 +4,15 @@ import type { Params } from './types';
 
 type Theme = 'dark' | 'light' | 'system';
 type Preferences = {
-  theme: Theme; favorites: string[]; recent: string[]; experiments: Record<string, {params: Params; seed: number}>;
+  theme: Theme; favorites: string[]; recent: string[]; learned: string[]; experiments: Record<string, {params: Params; seed: number}>;
   setTheme: (theme: Theme) => void; toggleFavorite: (id: string) => void;
+  toggleLearned: (id: string) => void;
   visit: (id: string) => void; save: (id: string, params: Params, seed: number) => void;
 };
 
 export const usePreferences = create<Preferences>()(persist((set) => ({
-  theme: 'dark', favorites: [], recent: [], experiments: {},
+  theme: 'dark', favorites: [], recent: [], learned: [], experiments: {},
+  toggleLearned: (id) => set(({learned}) => ({learned: learned.includes(id) ? learned.filter(item => item !== id) : [...learned,id]})),
   setTheme: (theme) => set({theme}),
   toggleFavorite: (id) => set(({favorites}) => ({favorites: favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id]})),
   visit: (id) => set(({recent}) => ({recent: [id, ...recent.filter(item => item !== id)].slice(0, 10)})),

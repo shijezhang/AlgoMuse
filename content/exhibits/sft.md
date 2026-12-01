@@ -17,6 +17,10 @@ Teacher Forcing 在预测每个位置时提供真实历史。自由生成从 Pro
 
 前缀特征包含上一个 Token、已读到的任务及输入数字的奇偶和阈值指示。这个手工特征让未见过的数字共享已学信号，是教学先验。模型只学习线性权重，验证结果适用于该合成任务。特征大小 $F$、词表 $V$、位置数 $N$ 时，每次全批更新主要成本为 $O(NFV)$。
 
+## 常见误区 · 回答掩码会隐藏用户 Prompt 吗？
+
+掩码选择哪些下一 Token 参与监督损失。用户 Prompt 仍作为预测回答的条件。切换掩码后，查看逐位置 Loss 和标签表，再比较留出样本的自由生成。训练 Loss 下降说明有监督标签更容易预测，生成质量还受错误前缀的累积影响。
+
 ## 参考资料
 
 - [Ouyang 等，Training Language Models to Follow Instructions with Human Feedback](https://arxiv.org/abs/2203.02155)

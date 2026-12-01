@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .core import Exhibit, InputError, RunLimit
 from .engine import JobStore, execute
 from .registry import REGISTRY, catalog
+from .learning import relationships
 from .schemas import CatalogResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse
 
 app = FastAPI(title="Algorithm Museum", version="1.0.0")
@@ -131,7 +132,7 @@ def get_catalog() -> dict:
 
 @app.get("/api/exhibits/{exhibit_id}", response_model=ExhibitDetail)
 def exhibit_detail(exhibit_id: str) -> dict:
-    return exhibit_or_404(exhibit_id).metadata(detail=True)
+    return {**exhibit_or_404(exhibit_id).metadata(detail=True), "relationships": relationships(exhibit_id)}
 
 
 @app.get("/api/exhibits/{exhibit_id}/knowledge", response_model=KnowledgeResponse)

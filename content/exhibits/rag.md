@@ -41,5 +41,11 @@ $|d|$ 为片段的词项总数，含重复。$k_1$ 控制词频饱和，$b$ 控�
 
 若全文档共提取 $T$ 个词项（含重叠及重复），索引时间与存储的上界为 $O(T)$。逐片段遍历查询中 $Q$ 个不同词项，对候选计算向量范数、评分与完整排序的总耗时上界为 $O(T+NQ+N\log N)$。长表格只显示前 80 行，完整片段、向量和排名可在 Trace 检查。工业检索可用倒排索引、向量 ANN、重排和证据过滤；实验遍历全部片段，以便检查每个分数。
 
+## 常见误区 · 检索到了内容，答案就一定准确吗？
+
+语料可能缺漏或过期，排名靠前的片段也可能没有真正回答问题。实际生成模型还可能漏用或误读证据。改写查询或减小 Top-K，检查是否召回了支持结论的原文。本实验的 Mock Generator 直接摘取首条结果，适合观察检索错误怎样传递给输出。
+
+## 参考资料
+
 - [Jurafsky 与 Martin，Speech and Language Processing，第 11 章 Information Retrieval and Retrieval-Augmented Generation](https://web.stanford.edu/~jurafsky/slp3/11.pdf)
 - [Lewis et al., *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks*, NeurIPS 2020](https://arxiv.org/abs/2005.11401)

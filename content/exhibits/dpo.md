@@ -17,6 +17,10 @@ $$
 
 若有 $P$ 个 Prompt、每个 $V$ 项候选，以及 $B$ 个偏好对，每个全批训练步骤成本为 $O(PV+B)$。本实验从固定候选里选择，不生成自然语言，也不使用人工之外的奖励模型。
 
+## 常见误区 · DPO 没有单独的 Reward Model，就没有奖励建模吗？
+
+偏好对仍承载奖励信息。DPO 用策略与冻结参考的对数概率差表达隐式奖励，比较同一问题两个答案的相对偏好。用「冲突偏好」预设查看相反标注如何抵消更新，冻结参考提供的约束不会替标注决定哪个答案正确。
+
 ## 参考资料
 
 - [Rafailov 等，Direct Preference Optimization: Your Language Model Is Secretly a Reward Model](https://arxiv.org/abs/2305.18290)

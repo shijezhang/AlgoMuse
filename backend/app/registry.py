@@ -5,6 +5,7 @@ from pkgutil import iter_modules
 
 from . import algorithms
 from .core import Exhibit
+from .learning import LEARNING_PATHS
 
 GALLERIES = [
     dict(id="classical", title="经典算法", english="Algorithms & Data Structures", accent="purple", icon="boxes",
@@ -44,4 +45,4 @@ def catalog() -> dict:
         members = [exhibit for exhibit in REGISTRY.values() if exhibit.gallery == gallery["id"]]
         order = {identifier: index for index, identifier in enumerate(gallery["roadmap"])}
         exhibits.extend(e.metadata() for e in sorted(members, key=lambda e: (order.get(e.id, 100), e.id)))
-    return {"galleries": GALLERIES, "exhibits": exhibits}
+    return {"galleries": GALLERIES, "exhibits": exhibits, "learning_paths": LEARNING_PATHS}
