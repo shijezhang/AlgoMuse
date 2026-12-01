@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import localServices from '../config/local-services.json';
+import localServices from '../config/local-services.json' with {type: 'json'};
 
 export default defineConfig({
   plugins: [react()],

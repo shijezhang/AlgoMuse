@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import localServices from '../config/local-services.json';
+import localServices from '../config/local-services.json' with {type: 'json'};
 
 function testPort(name: string, fallback: string): string {
   const value = process.env[name] ?? fallback;
