@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Bookmark, BookOpen, ChevronRight, Code2, Columns2, FlaskConical, ListTree, Maximize2, Minimize2, PanelLeft, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
-import { api, waitForRun } from '../engine/api';
+import { api } from '../engine/api';
 import { usePreferences } from '../engine/store';
+import { useExperimentJob } from '../engine/useExperimentJob';
 import type { Catalog, Detail, Params, ParamValue, Run, TraceEvent } from '../engine/types';
 import { Sidebar } from '../components/Shell';
 import { Parameters } from '../components/Parameters';
@@ -13,6 +14,11 @@ import { show, Visualization } from '../visualizations/Views';
 
 const tabs = [{id:'knowledge',name:'原理与数学',icon:BookOpen},{id:'trace',name:'执行 Trace',icon:ListTree},{id:'source',name:'Python 源码',icon:Code2},{id:'compare',name:'实验对比',icon:Columns2}] as const;
 const defaults = (detail: Detail): Params => Object.fromEntries(detail.params.map(p=>[p.key,p.default]));
+const jobStatus = {
+  submitting: '正在提交实验…',
+  queued: '实验等待执行…',
+  running: '正在计算轨迹…',
+};
 
 function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const gallery = catalog.galleries.find(g=>g.id===detail.gallery);
@@ -23,15 +29,14 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const [step,setStep] = useState(0);
   const [playing,setPlaying] = useState(false);
   const [speed,setSpeed] = useState(1);
-  const [busy,setBusy] = useState('');
-  const [error,setError] = useState('');
+  const {stage, error, execute, cancel, clearError} = useExperimentJob();
+  const busy = stage ? jobStatus[stage] : '';
   const [dirty,setDirty] = useState(false);
   const [expanded,setExpanded] = useState(false);
   const [sidebar,setSidebar] = useState(()=>window.matchMedia('(min-width: 686px)').matches);
   const [tab,setTab] = useState<typeof tabs[number]['id']>('knowledge');
   const [selectedVisual,setSelectedVisual] = useState<string|null>(null);
   const [dual,setDual] = useState(()=>detail.id==='decision-tree' && window.matchMedia('(min-width: 1081px)').matches);
-  const active = useRef<AbortController|null>(null);
   const favorite = usePreferences(s=>s.favorites.includes(detail.id));
   const toggle = usePreferences(s=>s.toggleFavorite);
   const knowledge = useQuery({queryKey:['knowledge',detail.id],queryFn:()=>api.knowledge(detail.id)});
@@ -43,32 +48,24 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const ended = events.length>0 && step===events.length-1;
   const metricEntries = Object.entries(frame?.metrics??{});
 
-  async function launch(nextParams:Params,nextSeed:number|string,auto:boolean) {
-    active.current?.abort();
-    const controller = new AbortController();
-    active.current=controller;
-    setPlaying(false); setError(''); setBusy('正在提交实验…');
-    if (nextSeed==='' || !Number.isInteger(Number(nextSeed)) || Number(nextSeed)<0 || Number(nextSeed)>4294967295) {
-      setError('随机种子必须为 0 至 4294967295 的整数。');setBusy('');active.current=null;return;
-    }
-    try {
-      const job = await api.run(detail.id,nextParams,Number(nextSeed));
-      const result = await waitForRun(job,controller.signal,status=>setBusy(status==='queued'?'实验等待执行…':'正在计算轨迹…'));
-      if (controller.signal.aborted) return;
+  function launch(nextParams: Params, nextSeed: number|string, auto: boolean) {
+    setPlaying(false);
+    const numericSeed = Number(nextSeed);
+    return execute(options => {
+      if (nextSeed === '' || !Number.isInteger(numericSeed) || numericSeed < 0 || numericSeed > 4294967295) {
+        throw new Error('随机种子必须为 0 至 4294967295 的整数。');
+      }
+      return api.run(detail.id, nextParams, numericSeed, options);
+    }, result => {
       setRun(result); setStep(0); setSelectedVisual(null); setDirty(false);
-      setPlaying(auto && result.events.length>1);
-      usePreferences.getState().save(detail.id,nextParams,Number(nextSeed));
-    } catch (failure) {
-      if (!controller.signal.aborted) setError((failure as Error).message);
-    } finally {
-      if (active.current===controller) {active.current=null;setBusy('');}
-    }
+      setPlaying(auto && result.events.length > 1);
+      usePreferences.getState().save(detail.id, nextParams, numericSeed);
+    });
   }
 
   useEffect(()=>{
     usePreferences.getState().visit(detail.id);
     void launch(params,seed,false);
-    return ()=>active.current?.abort();
   },[detail.id]);
 
   useEffect(()=>{
@@ -79,8 +76,8 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   },[playing,ended,speed,step,events.length]);
 
   function update(next:Params,nextSeed:number|string=seed) {
-    active.current?.abort();setBusy('');
-    setParams(next);setSeed(nextSeed);setDirty(true);setPlaying(false);setError('');
+    cancel(); clearError();
+    setParams(next);setSeed(nextSeed);setDirty(true);setPlaying(false);
   }
 
   function start() {
@@ -124,12 +121,12 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
         {frame && <p className="frame-explanation">{frame.explanation}</p>}
         <div className="playback">
           <div className="control-row">
-            {busy ? <button className="button secondary small" onClick={()=>{active.current?.abort();setBusy('');}}>取消计算</button>
+            {busy ? <button className="button secondary small" onClick={cancel}>取消计算</button>
               : <button className="button primary small" onClick={start}>{playing?<Pause size={16}/>:<Play size={16}/>}
                 {playing?'暂停':dirty||!run?'运行实验':ended?'重新播放':step>0?'继续':'开始播放'}</button>}
             <button className="icon-button" aria-label="上一步" disabled={!run||step===0||Boolean(busy)} onClick={()=>jump(step-1)}><SkipBack size={17}/></button>
             <button className="icon-button" aria-label="下一步" disabled={!run||ended||Boolean(busy)} onClick={()=>jump(step+1)}><SkipForward size={17}/></button>
-            <button className="icon-button" aria-label="重置实验" disabled={!run && !busy && !error} onClick={()=>{active.current?.abort();setBusy('');setError('');jump(0);}}><RotateCcw size={17}/></button>
+            <button className="icon-button" aria-label="重置实验" disabled={!run && !busy && !error} onClick={()=>{cancel();clearError();jump(0);}}><RotateCcw size={17}/></button>
             <label className="speed">速度 <select aria-label="播放速度" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
           </div>
           <div className="timeline"><input aria-label="实验时间轴" type="range" min="0" max={Math.max(events.length-1,0)} value={step} disabled={events.length<2||Boolean(busy)}

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Columns2, FlaskConical } from 'lucide-react';
-import { api, waitForRun } from '../engine/api';
+import { api } from '../engine/api';
+import { useExperimentJob } from '../engine/useExperimentJob';
 import type { Detail, Params, ParamValue, Run } from '../engine/types';
 import { show, Visualization } from '../visualizations/Views';
 
@@ -16,20 +17,13 @@ export function Compare({detail,params,seed}: {detail:Detail;params:Params;seed:
   const [choices,setChoices] = useState<string[]>(()=>[String(initial),options.find(([value])=>value!==String(initial))?.[0]??String(different)]);
   const [runs,setRuns] = useState<Run[]>([]);
   const [progress,setProgress] = useState(100);
-  const [error,setError] = useState('');
-  const [busy,setBusy] = useState(false);
-  const abort = useRef<AbortController|null>(null);
-  useEffect(()=>()=>abort.current?.abort(),[]);
+  const {stage, error, execute, cancel} = useExperimentJob();
   if (!field) return <p className="empty-inline">可在知识区阅读此展品的适用条件和替代方法。</p>;
   const selected = field;
-  async function execute() {
-    if (busy) return;
-    setError('');
+
+  function compare() {
     setRuns([]);
-    setBusy(true);
-    const controller = new AbortController();
-    abort.current = controller;
-    try {
+    return execute(options => {
       if (seed==='') throw new Error('请输入随机种子。');
       const variants = choices.map(value=>{
         let parsed: ParamValue = value;
@@ -38,11 +32,13 @@ export function Compare({detail,params,seed}: {detail:Detail;params:Params;seed:
         return {...params,[selected.key]:parsed};
       });
       if (new Set(variants.map(item=>item[selected.key])).size!==variants.length) throw new Error('请为每组实验选择不同的参数值。');
-      const result = await waitForRun(await api.compare(detail.id,variants,Number(seed)),controller.signal,()=>{});
-      if (!controller.signal.aborted) {setRuns(result.runs);setProgress(100);}
-    } catch (error) {if (!controller.signal.aborted) setError((error as Error).message);}
-    finally {if (abort.current===controller) {abort.current=null;setBusy(false);}}
+      return api.compare(detail.id, variants, Number(seed), options);
+    }, result => {
+      setRuns(result.runs);
+      setProgress(100);
+    });
   }
+
   const metrics = [...new Set(runs.flatMap(run=>Object.keys(run.result.metrics??{})))];
   const label=(value:ParamValue)=>options.find(([key])=>key===String(value))?.[1]??String(value);
   return <div className="comparison">
@@ -53,11 +49,11 @@ export function Compare({detail,params,seed}: {detail:Detail;params:Params;seed:
           onChange={event=>setChoices(prev=>prev.map((v,j)=>i===j?event.target.value:v))}/>}</label>)}
         {choices.length===2 && (options.length===0||options.length>=3) && <button className="button secondary small" onClick={()=>setChoices([...choices,options.find(([value])=>!choices.includes(value))?.[0]??String(initial)])}>添加第三组</button>}
         {choices.length===3 && <button className="button secondary small" onClick={()=>setChoices(choices.slice(0,2))}>移除第三组</button>}
-        {busy ? <button className="button secondary small" onClick={()=>abort.current?.abort()}>取消比较</button>
-          : <button className="button primary small" onClick={()=>void execute()}><FlaskConical size={15}/> 运行比较</button>}
+        {stage ? <button className="button secondary small" onClick={cancel}>取消比较</button>
+          : <button className="button primary small" onClick={()=>void compare()}><FlaskConical size={15}/> 运行比较</button>}
       </div>
     </div>
-    {busy && <p role="status">正在运行实验组…</p>}{error && <p className="notice error" role="alert">{error}</p>}
+    {stage && <p role="status">正在运行实验组…</p>}{error && <p className="notice error" role="alert">{error}</p>}
     {!!runs.length && <>
       <label className="compare-timeline">同步进度 <input type="range" min="0" max="100" value={progress} onChange={e=>setProgress(Number(e.target.value))}/><span>{progress}%</span></label>
       <div className="compare-views">{runs.map((run,i)=>{
