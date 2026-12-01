@@ -4,12 +4,12 @@ from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, with_config
 
+from .core import ParamKind, ParamValue
 from .view_schema import TraceState, View
 
 
 DEFAULT_SEED = 42
 Seed = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
-ParamValue = str | int | float | bool
 Metrics = dict[str, ParamValue | None]
 Previews = dict[str, list[View]]
 
@@ -61,7 +61,7 @@ class CatalogResponse(BaseModel):
 class ParameterSchema(BaseModel):
     key: str
     label: str
-    kind: str
+    kind: ParamKind
     default: ParamValue
     help: str
     min: float | None

@@ -409,8 +409,11 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "textarea" | "grid" | "points" | "image" | "number" | "integer" | "boolean" | "select";
             /** Default */
             default: string | number | boolean;
             /** Help */

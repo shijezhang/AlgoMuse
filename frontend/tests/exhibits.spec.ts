@@ -58,6 +58,10 @@ test('图搜索编辑障碍，K-Means 添加和移除点', async ({page})=>{
   await expect(map).not.toHaveValue(original);
   await lab.getByRole('button',{name:'运行实验'}).click();
   await expect(lab.getByRole('button',{name:'暂停'})).toBeVisible();
+  await map.fill('S . G\n\n');
+  await expect(page.locator('.grid-editor button')).toHaveCount(3);
+  await page.locator('.grid-editor button').nth(1).click();
+  await expect(map).toHaveValue('S#G');
 
   await page.goto('/exhibits/k-means');
   await expect(lab.getByRole('button',{name:'开始播放'})).toBeVisible();
@@ -69,4 +73,8 @@ test('图搜索编辑障碍，K-Means 添加和移除点', async ({page})=>{
   await page.getByRole('button',{name:'删除',exact:true}).click();
   await page.locator('.points-editor circle').last().click();
   await expect(output).toHaveValue(before);
+  await output.fill('0，0\n1, 1,\n2 0');
+  await expect(page.locator('.points-editor circle')).toHaveCount(3);
+  await page.locator('.points-editor circle').first().click();
+  await expect(output).toHaveValue('1, 1,\n2 0');
 });

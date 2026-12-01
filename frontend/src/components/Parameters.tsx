@@ -4,15 +4,11 @@ import { ChevronDown, ImagePlus, LocateFixed, Pencil, RotateCcw } from 'lucide-r
 import { experimentSeed } from '../engine/openapi.generated';
 import type { Detail, Parameter, Params, ParamValue } from '../engine/types';
 
-function parsedGrid(value: string) {
-  return value.trim().split('\n').map(row=>row.trim().split(/\s+/).flatMap(word=>/^[S#G.0-9]$/.test(word)?[word]:word.split('')));
-}
-
 function GridEditor({value,onChange}: {value:string;onChange:(value:string)=>void}) {
   const [tool,setTool] = useState('#');
   const [weight,setWeight] = useState('5');
-  const cells = parsedGrid(value);
-  const editable = cells.length > 1 && cells.every(row=>row.length===cells[0].length && row.length<=30);
+  const cells = value.split(/\r?\n/).map(row => [...row.replace(/\s/g, '')]).filter(row => row.length > 0);
+  const editable = cells.length > 0 && cells.every(row => row.length === cells[0].length && row.length <= 30);
   function edit(r:number,c:number) {
     const token=tool==='weight'?weight:tool;
     const next=cells.map((row,i)=>row.map((item,j)=>{
@@ -34,7 +30,8 @@ function GridEditor({value,onChange}: {value:string;onChange:(value:string)=>voi
 
 function PointEditor({value,onChange}: {value:string;onChange:(value:string)=>void}) {
   const raw = value.trim().split(/[;\n]/).map(line=>line.trim()).filter(Boolean);
-  const points = raw.map((line,index)=>({values:line.split(/[\s,]+/).map(Number),index})).filter(p=>p.values.length>=2 && p.values.every(Number.isFinite));
+  const points = raw.map((line, index) => ({values: line.split(/[\s,，]+/).filter(Boolean).map(Number), index}))
+    .filter(point => point.values.length >= 2 && point.values.every(Number.isFinite));
   const max = Math.max(5,...points.flatMap(p=>p.values.slice(0,2).map(Math.abs)));
   const [group,setGroup] = useState('0');
   const [remove,setRemove] = useState(false);
@@ -114,7 +111,11 @@ function Field({field,value,change}: {field:Parameter;value:ParamValue;change:(v
     case 'grid':
     case 'points':
     case 'image': input=<textarea id={id} rows={field.kind==='grid'?5:3} value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>; break;
-    default: input=<input id={id} type="text" value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>;
+    case 'text': input=<input id={id} type="text" value={String(value)} spellCheck={false} onChange={e=>change(e.target.value)}/>; break;
+    default: {
+      const unsupported: never = field.kind;
+      throw new Error(`未知参数类型 ${unsupported}。`);
+    }
   }
   return <div className={`field field-${field.kind}`}>
     <label htmlFor={id}>{field.label}</label>{input}<small>{field.help}</small>

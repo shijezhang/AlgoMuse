@@ -9,13 +9,15 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from threading import Event
 from time import monotonic
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 import numpy as np
 
 
 SCHEMA_VERSION = "1.0"
 _RUN_DATA_LIMIT = 8_000_000
+ParamKind = Literal["text", "textarea", "grid", "points", "image", "number", "integer", "boolean", "select"]
+ParamValue = str | int | float | bool
 
 
 class InputError(ValueError):
@@ -36,15 +38,15 @@ class RunLimit(Exception):
 class Param:
     key: str
     label: str
-    kind: str
-    default: Any
+    kind: ParamKind
+    default: ParamValue
     help: str
     min: float | None = None
     max: float | None = None
     step: float | None = None
     options: dict[str, str] = field(default_factory=dict)
 
-    def validate(self, value: Any) -> Any:
+    def validate(self, value: Any) -> ParamValue:
         if self.kind == "boolean" and type(value) is bool:
             return value
         if self.kind == "select" and isinstance(value, str) and value in self.options:
@@ -71,13 +73,13 @@ class Exhibit:
     difficulty: str
     tags: list[str]
     params: list[Param]
-    run: Callable[[dict[str, Any], Trace], dict[str, Any]]
+    run: Callable[[dict[str, ParamValue], Trace], dict[str, Any]]
     presets: dict[str, dict[str, Any]] = field(default_factory=dict)
     compare_key: str | None = None
     preview: str = "line"
     preview_frame_limit: Callable[[int], int] | None = None
 
-    def config(self, supplied: dict[str, Any]) -> dict[str, Any]:
+    def config(self, supplied: dict[str, Any]) -> dict[str, ParamValue]:
         extra = set(supplied) - {p.key for p in self.params}
         if extra:
             raise InputError(f"未知参数：{', '.join(sorted(extra))}。")
