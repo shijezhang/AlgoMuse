@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from pydantic import BaseModel, ConfigDict, Field, with_config
 
 from .core import ParamKind, ParamValue
+from .engine import JobStatus
 from .view_schema import TraceState, View
 
 
@@ -133,6 +134,6 @@ class ErrorResponse(BaseModel):
 class JobResponse(BaseModel):
     run_id: str
     algorithm_id: str
-    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    status: JobStatus
     result: RunResponse | ComparisonResponse | None
     error: ErrorDetail | None

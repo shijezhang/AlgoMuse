@@ -338,15 +338,16 @@ export interface components {
             run_id: string;
             /** Algorithm Id */
             algorithm_id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "queued" | "running" | "completed" | "failed" | "cancelled";
+            status: components["schemas"]["JobStatus"];
             /** Result */
             result: components["schemas"]["RunResponse"] | components["schemas"]["ComparisonResponse"] | null;
             error: components["schemas"]["ErrorDetail"] | null;
         };
+        /**
+         * JobStatus
+         * @enum {string}
+         */
+        JobStatus: "queued" | "running" | "completed" | "failed" | "cancelled";
         /** KnowledgeResponse */
         KnowledgeResponse: {
             /** Markdown */

@@ -8,7 +8,7 @@ APPLICATION_IMPORTS = {
     "app.core": set(),
     "app.engine": {"app.core"},
     "app.view_schema": set(),
-    "app.schemas": {"app.core", "app.view_schema"},
+    "app.schemas": {"app.core", "app.engine", "app.view_schema"},
     "app.registry": {"app.core", "app.algorithms"},
     "app.exhibit_resources": {"app.core", "app.engine", "app.registry"},
     "app.main": {"app.core", "app.engine", "app.exhibit_resources", "app.registry", "app.schemas"},

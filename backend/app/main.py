@@ -34,10 +34,11 @@ def request_jobs(request: Request) -> JobStore:
 
 
 Jobs = Annotated[JobStore, Depends(request_jobs)]
+_LOOPBACK_HOSTS = ("localhost", "127.0.0.1")
 app = FastAPI(title="Algorithm Museum", version="1.0.0", lifespan=lifespan, responses={
     400: {"description": "Invalid Host header", "content": {"text/plain": {"schema": {"type": "string"}}}},
 })
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*_LOOPBACK_HOSTS, "testserver"])
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -64,7 +65,7 @@ class LocalInputMiddleware:
                 url = urlsplit(origin)
                 local = url.scheme == "http" and url.netloc in {
                     url.hostname, f"{url.hostname}:{url.port}"
-                } and url.hostname in {"127.0.0.1", "localhost"}
+                } and url.hostname in _LOOPBACK_HOSTS
             except ValueError:
                 local = False
             if not local:

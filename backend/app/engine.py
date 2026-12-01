@@ -3,6 +3,7 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from enum import StrEnum
 from threading import Event, Lock
 from time import monotonic, perf_counter
 from uuid import uuid4
@@ -10,7 +11,17 @@ from uuid import uuid4
 from .core import SCHEMA_VERSION, Exhibit, InputError, RunCancelled, RunLimit, Trace
 
 logger = logging.getLogger(__name__)
-_TERMINAL = {"completed", "failed", "cancelled"}
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+_TERMINAL = {JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED}
 
 
 def execute(exhibit: Exhibit, params: dict, seed: int, run_id: str = "", cancel: Event | None = None) -> dict:
@@ -38,7 +49,7 @@ class Job:
     id: str
     algorithm_id: str
     cancel: Event = field(default_factory=Event)
-    status: str = "queued"
+    status: JobStatus = JobStatus.QUEUED
     result: dict | None = None
     error: dict | None = None
     finished_at: float = 0
@@ -76,23 +87,23 @@ class JobStore:
     def _run(self, job: Job, exhibit: Exhibit, configs: list[dict], seed: int) -> None:
         with self._lock:
             if job.cancel.is_set():
-                job.status, job.finished_at = "cancelled", monotonic()
+                job.status, job.finished_at = JobStatus.CANCELLED, monotonic()
                 return
-            job.status = "running"
+            job.status = JobStatus.RUNNING
         try:
             runs = [_execute_config(exhibit, config, seed, job.id, job.cancel) for config in configs]
             result = runs[0] if len(runs) == 1 else {"runs": runs}
-            status, error = "completed", None
+            status, error = JobStatus.COMPLETED, None
         except RunCancelled:
-            status, result, error = "cancelled", None, None
+            status, result, error = JobStatus.CANCELLED, None, None
         except (InputError, RunLimit) as exc:
-            status, result, error = "failed", None, {"code": exc.code, "message": str(exc)}
+            status, result, error = JobStatus.FAILED, None, {"code": exc.code, "message": str(exc)}
         except Exception:
             logger.exception("Experiment %s failed for exhibit %s", job.id, exhibit.id)
-            status, result, error = "failed", None, {"code": "internal_error", "message": "实验计算遇到错误。"}
+            status, result, error = JobStatus.FAILED, None, {"code": "internal_error", "message": "实验计算遇到错误。"}
         with self._lock:
             if job.cancel.is_set():
-                status, result, error = "cancelled", None, None
+                status, result, error = JobStatus.CANCELLED, None, None
             job.status, job.result, job.error = status, result, error
             job.finished_at = monotonic()
 
