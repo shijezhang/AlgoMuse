@@ -1,6 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://127.0.0.1:5183';
+function testPort(name: string, fallback: string): string {
+  const value = process.env[name] ?? fallback;
+  if (!/^[1-9]\d{0,4}$/.test(value) || Number(value) > 65535) {
+    throw new Error(`${name} must be a TCP port from 1 to 65535`);
+  }
+  return value;
+}
+
+const apiPort = testPort('MUSEUM_E2E_API_PORT', '8030');
+const webPort = testPort('MUSEUM_E2E_WEB_PORT', '5183');
+if (apiPort === webPort) throw new Error('E2E API and web ports must be distinct');
+const baseURL = `http://127.0.0.1:${webPort}`;
 export default defineConfig({
   testDir: './tests',
   timeout: 25_000,
@@ -9,8 +20,8 @@ export default defineConfig({
   reporter: 'list',
   use: { ...devices['Desktop Chrome'], baseURL, actionTimeout:5_000, reducedMotion: 'reduce', trace: 'retain-on-failure' },
   webServer: [
-    {command:'../backend/.venv/bin/uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port 8030',
-      url:'http://127.0.0.1:8030/api/health',reuseExistingServer:false},
-    {command:'npm run dev -- --port 5183',url:baseURL,env:{MUSEUM_API_PORT:'8030'},reuseExistingServer:false},
+    {command:`../backend/.venv/bin/uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port ${apiPort}`,
+      url:`http://127.0.0.1:${apiPort}/api/health`,reuseExistingServer:false},
+    {command:`npm run dev -- --port ${webPort}`,url:baseURL,env:{MUSEUM_API_PORT:apiPort},reuseExistingServer:false},
   ],
 });
