@@ -7,22 +7,24 @@ from threading import Event, Lock
 from time import monotonic, perf_counter
 from uuid import uuid4
 
-from .core import Exhibit, InputError, RunCancelled, RunLimit, Trace, snapshot
+from .core import SCHEMA_VERSION, Exhibit, InputError, RunCancelled, RunLimit, Trace
 
-SCHEMA_VERSION = "1.0"
 TERMINAL = {"completed", "failed", "cancelled"}
 
 
 def execute(exhibit: Exhibit, params: dict, seed: int, run_id: str = "", cancel: Event | None = None) -> dict:
-    config = exhibit.config(params)
+    return _execute_config(exhibit, exhibit.config(params), seed, run_id, cancel)
+
+
+def _execute_config(
+    exhibit: Exhibit, config: dict, seed: int, run_id: str, cancel: Event | None,
+) -> dict:
     trace = Trace(seed, cancel)
     trace.check()
     start = perf_counter()
     result = exhibit.run(config, trace)
     trace.check()
-    result, size = snapshot(result)
-    if trace.bytes + size > 8_000_000:
-        raise RunLimit("实验数据超过 8 MB。请减小输入规模。")
+    result = trace.snapshot_result(result)
     return {
         "schema_version": SCHEMA_VERSION, "algorithm_id": exhibit.id, "run_id": run_id,
         "seed": seed, "params": config, "events": trace.events, "result": result,
@@ -74,7 +76,7 @@ class JobStore:
                 return
             job.status = "running"
         try:
-            runs = [execute(exhibit, params, seed, job.id, job.cancel) for params in configs]
+            runs = [_execute_config(exhibit, config, seed, job.id, job.cancel) for config in configs]
             result = runs[0] if len(runs) == 1 else {"runs": runs}
             status, error = "completed", None
         except RunCancelled:

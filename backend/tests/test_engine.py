@@ -1,10 +1,11 @@
 from dataclasses import replace
 from threading import Event
 from time import monotonic, sleep
+from unittest.mock import patch
 
 import pytest
 
-from app.core import RunLimit, Trace
+from app.core import Exhibit, RunLimit, Trace
 from app.engine import JobStore, execute
 from app.registry import REGISTRY
 
@@ -33,6 +34,37 @@ def test_trace_snapshots_are_independent_and_capped():
     assert trace.events[0]["state"]["array"] == [1]
     with pytest.raises(RunLimit):
         trace.emit("test", "limit", {"text": "x" * 8_000_000})
+
+
+def test_run_result_and_trace_share_the_byte_limit():
+    payload = "x" * 4_000_000
+
+    def simulate(_params, trace):
+        trace.emit("state", "large snapshot", {"value": payload})
+        return {"value": payload}
+
+    exhibit = replace(REGISTRY["sorting"], run=simulate)
+    with pytest.raises(RunLimit, match="实验数据超过 8 MB"):
+        execute(exhibit, {}, 42)
+
+
+def test_job_store_validates_each_variant_once_before_execution():
+    def simulate(params, _trace):
+        return {"method": params["method"]}
+
+    exhibit = replace(REGISTRY["sorting"], run=simulate)
+    configs = [{"method": "bubble"}, {"method": "merge"}]
+    store = JobStore()
+    with patch.object(Exhibit, "config", autospec=True, side_effect=Exhibit.config) as validate:
+        try:
+            job = store.submit(exhibit, configs, 42)
+        finally:
+            store.pool.shutdown(wait=True, cancel_futures=False)
+
+    result = store.get(job["run_id"])
+    assert result["status"] == "completed"
+    assert [run["result"]["method"] for run in result["result"]["runs"]] == ["bubble", "merge"]
+    assert [call.args for call in validate.call_args_list] == [(exhibit, config) for config in configs]
 
 
 def test_job_store_cancels_running_and_queued_jobs_and_stays_bounded():

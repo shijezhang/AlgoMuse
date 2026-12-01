@@ -14,6 +14,10 @@ from typing import Any, Callable
 import numpy as np
 
 
+SCHEMA_VERSION = "1.0"
+_RUN_DATA_LIMIT = 8_000_000
+
+
 class InputError(ValueError):
     """A user-correctable experiment configuration error."""
 
@@ -100,7 +104,7 @@ def _json_value(value: Any) -> Any:
     raise TypeError(f"Unsupported trace data: {type(value).__name__}")
 
 
-def snapshot(value: Any) -> tuple[Any, int]:
+def _snapshot(value: Any) -> tuple[Any, int]:
     payload = json.dumps(value, ensure_ascii=False, default=_json_value, allow_nan=False, separators=(",", ":"))
     return json.loads(payload), len(payload.encode())
 
@@ -125,16 +129,22 @@ class Trace:
     ) -> None:
         self.check()
         caller = inspect.currentframe().f_back
-        event, size = snapshot({
+        event, size = _snapshot({
             "step": len(self.events), "phase": phase, "event_type": event_type,
             "state": state if state is not None else {},
             "metrics": metrics if metrics is not None else {}, "explanation": explanation,
             "code_reference": {"file": Path(caller.f_code.co_filename).name, "line": caller.f_lineno},
         })
-        if len(self.events) >= 2_000 or self.bytes + size > 8_000_000:
+        if len(self.events) >= 2_000 or self.bytes + size > _RUN_DATA_LIMIT:
             raise RunLimit("实验超出 2,000 帧或 8 MB 轨迹上限。请减小输入规模。")
         self.events.append(event)
         self.bytes += size
+
+    def snapshot_result(self, value: dict[str, Any]) -> dict[str, Any]:
+        result, size = _snapshot(value)
+        if self.bytes + size > _RUN_DATA_LIMIT:
+            raise RunLimit("实验数据超过 8 MB。请减小输入规模。")
+        return result
 
 
 def view(kind: str, title: str, **data: Any) -> dict[str, Any]:

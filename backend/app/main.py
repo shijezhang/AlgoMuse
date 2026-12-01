@@ -11,7 +11,7 @@ from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .core import Exhibit, InputError, RunLimit
+from .core import SCHEMA_VERSION, Exhibit, InputError, RunLimit
 from .engine import JobStore, execute
 from .registry import REGISTRY, catalog
 from .schemas import CatalogResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse
@@ -121,7 +121,7 @@ def exhibit_or_404(exhibit_id: str) -> Exhibit:
 
 @app.get("/api/health", response_model=Health)
 def health() -> dict:
-    return {"status": "ok", "schema_version": "1.0", "exhibit_count": len(REGISTRY)}
+    return {"status": "ok", "schema_version": SCHEMA_VERSION, "exhibit_count": len(REGISTRY)}
 
 
 @app.get("/api/catalog", response_model=CatalogResponse)

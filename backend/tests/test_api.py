@@ -39,9 +39,12 @@ def test_comparison_and_reported_validation():
     assert comparison["status"] == "completed", comparison
     runs = comparison["result"]["runs"]
     assert [r["params"]["method"] for r in runs] == ["bubble", "merge"]
-    assert all(r["seed"] == 11 and r["events"] for r in runs)
+    schema_version = client.get("/api/health").json()["schema_version"]
+    assert all(r["seed"] == 11 and r["events"] and r["schema_version"] == schema_version for r in runs)
     assert client.post("/api/exhibits/sorting/runs", json={"seed": -1}).status_code == 422
-    assert client.post("/api/exhibits/sorting/runs", json={"params": {"unknown": True}}).status_code == 422
+    invalid_param = client.post("/api/exhibits/sorting/runs", json={"params": {"unknown": True}})
+    assert invalid_param.status_code == 422
+    assert invalid_param.json()["error"]["code"] == "invalid_input"
     assert client.get("/api/runs/unknown").json()["error"]["code"] == "not_found"
     assert client.delete("/api/runs/unknown").json()["error"]["code"] == "not_found"
     cancelled = client.delete(f"/api/runs/{comparison['run_id']}")
