@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Columns2, FlaskConical } from 'lucide-react';
 import { api } from '../engine/api';
+import { comparisonGroups } from '../engine/openapi.generated';
 import { useExperimentJob } from '../engine/useExperimentJob';
 import type { Detail, Params, ParamValue, Run } from '../engine/types';
 import { show, Visualization } from '../visualizations/Views';
@@ -14,7 +15,12 @@ export function Compare({detail,params,seed}: {detail:Detail;params:Params;seed:
     ? Math.max(field?.min ?? -Infinity, Math.min(field?.max ?? Infinity,
       Number(initial) + (Number(initial)===(field?.max??Infinity)?-1:1)*(field?.step??1)))
     : initial;
-  const [choices,setChoices] = useState<string[]>(()=>[String(initial),options.find(([value])=>value!==String(initial))?.[0]??String(different)]);
+  const [choices,setChoices] = useState(() => {
+    const first = String(initial);
+    const alternatives = options.filter(([value]) => value !== first);
+    return [first, ...Array.from({length: comparisonGroups.min - 1}, (_, index) =>
+      alternatives[index]?.[0] ?? (index === 0 ? String(different) : ''))];
+  });
   const [runs,setRuns] = useState<Run[]>([]);
   const [progress,setProgress] = useState(100);
   const {stage, error, execute, cancel} = useExperimentJob();
@@ -47,8 +53,12 @@ export function Compare({detail,params,seed}: {detail:Detail;params:Params;seed:
         ? <select value={value} aria-label={`实验 ${i+1} 参数`} onChange={event=>setChoices(prev=>prev.map((v,j)=>i===j?event.target.value:v))}>{options.map(([value,name])=><option value={value} key={value}>{name}</option>)}</select>
         : <input type="number" min={field.min??undefined} max={field.max??undefined} step={field.step??'any'} aria-label={`实验 ${i+1} 参数`} value={value}
           onChange={event=>setChoices(prev=>prev.map((v,j)=>i===j?event.target.value:v))}/>}</label>)}
-        {choices.length===2 && (options.length===0||options.length>=3) && <button className="button secondary small" onClick={()=>setChoices([...choices,options.find(([value])=>!choices.includes(value))?.[0]??String(initial)])}>添加第三组</button>}
-        {choices.length===3 && <button className="button secondary small" onClick={()=>setChoices(choices.slice(0,2))}>移除第三组</button>}
+        {choices.length < comparisonGroups.max && (options.length === 0 || options.length > choices.length) &&
+          <button className="button secondary small" onClick={() => setChoices(current => [...current,
+            options.find(([value]) => !current.includes(value))?.[0] ?? String(initial)])}>
+            {choices.length === 2 ? '添加第三组' : '添加实验组'}</button>}
+        {choices.length > comparisonGroups.min && <button className="button secondary small" onClick={() => setChoices(current => current.slice(0, -1))}>
+          {choices.length === 3 ? '移除第三组' : '移除最后一组'}</button>}
         {stage ? <button className="button secondary small" onClick={cancel}>取消比较</button>
           : <button className="button primary small" onClick={()=>void compare()}><FlaskConical size={15}/> 运行比较</button>}
       </div>

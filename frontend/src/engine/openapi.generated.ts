@@ -1136,3 +1136,4 @@ export interface operations {
 }
 
 export const experimentSeed = {"min":0,"max":4294967295,"default":42} as const;
+export const comparisonGroups = {"min":2,"max":3} as const;

@@ -47,6 +47,11 @@ test('排序真实播放、回放、参数校验与并排比较', async ({page})
   await page.getByRole('button',{name:'实验对比',exact:true}).click();
   await page.getByRole('button',{name:'运行比较'}).click();
   await expect(page.locator('.compare-visual')).toHaveCount(2);
+  await page.getByRole('button',{name:'添加第三组'}).click();
+  await page.getByRole('button',{name:'运行比较'}).click();
+  await expect(page.locator('.compare-visual')).toHaveCount(3);
+  await page.getByRole('button',{name:'移除第三组'}).click();
+  await expect(page.getByLabel('实验 3 参数')).toHaveCount(0);
   await page.getByRole('button',{name:'Python 源码'}).click();
   await expect(page.locator('.active-code')).toBeVisible();
 });
