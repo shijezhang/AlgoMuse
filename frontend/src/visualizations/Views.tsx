@@ -21,8 +21,7 @@ function Svg({children, title, height = H, width = W}: {children: ReactNode; tit
 
 export function BarChart({data, compact = false}: {data: Bars; compact?: boolean}) {
   const h = compact ? 155 : H;
-  const min = Math.min(0, ...data.values);
-  const max = Math.max(0, ...data.values);
+  const [min,max] = data.domain ?? [Math.min(0, ...data.values),Math.max(0, ...data.values)];
   const y = (v: number) => 14 + (max - v) * (h - 42) / (max - min || 1);
   const band = (W - 28) / Math.max(data.values.length, 1);
   return <Svg title={data.title} height={h}>
@@ -88,7 +87,7 @@ function Axes({c, xLabel, yLabel}: {c: Coordinate; xLabel?: string; yLabel?: str
 const polyline = (points: Pair[], c: Coordinate) => points.map(([x,y]) => `${c.x(x)},${c.y(y)}`).join(' ');
 
 function LineChart({data, compact}: {data: Line; compact?: boolean}) {
-  const c = coordinate([...data.series.flatMap(s=>s.points), ...(data.contours ?? []).flatMap(s=>s.path)]);
+  const c = coordinate([...data.series.flatMap(s=>s.points), ...(data.contours ?? []).flatMap(s=>s.path)], data.domain);
   return <>
     <Svg title={data.title}>
       <Axes c={c} xLabel={data.xLabel} yLabel={data.yLabel}/>

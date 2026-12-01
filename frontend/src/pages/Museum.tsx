@@ -73,7 +73,7 @@ export function Home({catalog}: {catalog:Catalog}) {
       <ExhibitCards catalog={catalog} items={featured} previews={previews}/>
     </section>
     <section className="home-section records">
-      <div className="section-head"><div><h2>学习记录</h2><p>最近访问和收藏保存在此浏览器。</p></div><Link className="minor-link" to="/collection"><Bookmark size={17}/> 我的收藏 <span className="tag">{favorites.length}</span></Link></div>
+      <div className="section-head"><div><h2>学习记录</h2><p>最近访问和收藏保存在此浏览器。</p></div><div className="record-actions"><Link className="minor-link" to="/experiments">实验快照</Link><Link className="minor-link" to="/collection"><Bookmark size={17}/> 我的收藏 <span className="tag">{favorites.length}</span></Link></div></div>
       {recentItems.length ? <div className="recent-list">{recentItems.map(item=><Link key={item.id} to={'/exhibits/'+item.id}><Clock3 size={16}/>{item.title}<ChevronRight size={16}/></Link>)}</div> : <p className="empty-inline">访问展品后，可从这里继续学习。</p>}
     </section>
   </div>;

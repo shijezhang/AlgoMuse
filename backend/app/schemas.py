@@ -53,6 +53,7 @@ class ExhibitDetail(ExhibitSummary):
     params: list[ParameterSchema]
     presets: dict[str, dict[str, Any]]
     compare_key: str | None
+    compare_options: list[str]
 
 
 class SourceFile(BaseModel):

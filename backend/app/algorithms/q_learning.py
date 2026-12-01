@@ -163,5 +163,5 @@ EXHIBITS = [Exhibit(
         Param("wall_reward", "撞墙奖励", "number", -.5, "尝试离开边界或进入障碍时原地停留。", -20, 20, .1),
         Param("goal_reward", "终点奖励", "number", 5., "到达终点时的奖励。", -20, 50, .5),
     ], run, {"固定探索": {"exploration": "fixed"}, "奖励稀疏": {"step_reward": 0, "wall_reward": 0}},
-    compare_key="gamma", preview="line",
+    compare_key="gamma", compare_options=('exploration', 'step_reward', 'wall_reward', 'goal_reward', 'alpha', 'epsilon'), preview="line",
 )]

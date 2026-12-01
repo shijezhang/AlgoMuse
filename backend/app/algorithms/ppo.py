@@ -196,7 +196,7 @@ def run(params, trace):
                          columns=["t", "旧 P(a)", "当前 P(a)", "Ratio", "A", "ρA", "Clip × A", "取较小项", "策略梯度"], rows=step_rows),
                     *maps(),
                 ],
-            }, step_metrics)
+            }, step_metrics, event_type="policy_update")
     metrics = {
         **step_metrics, "初始期望折扣收益": history[0],
         "期望无折扣回报": expected_return(logits, slip, 1),

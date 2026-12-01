@@ -69,6 +69,7 @@ class Exhibit:
     presets: dict[str, dict[str, Any]] = field(default_factory=dict)
     compare_key: str | None = None
     preview: str = "line"
+    compare_options: tuple[str, ...] = ()
 
     def config(self, supplied: dict[str, Any]) -> dict[str, Any]:
         extra = set(supplied) - {p.key for p in self.params}
@@ -83,7 +84,7 @@ class Exhibit:
         if detail:
             output.update(
                 params=[asdict(p) for p in self.params], presets=self.presets,
-                compare_key=self.compare_key,
+                compare_key=self.compare_key, compare_options=self.compare_options,
             )
         return output
 

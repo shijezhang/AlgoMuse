@@ -146,6 +146,7 @@ def run(params, trace):
              "cluster_sizes": counts, "empty_clusters": np.flatnonzero(counts == 0) + 1,
              "views": [plot(points, centers, labels), inertia_plot(history)]},
             {"重新分配后的 Inertia": inertia, "最大质心位移": shift, "迭代次数": iteration},
+            event_type="centroid_update",
         )
         labels = next_labels
         if converged:

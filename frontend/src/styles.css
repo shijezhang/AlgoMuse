@@ -407,3 +407,30 @@ kbd {font: .73rem var(--mono); display:inline-flex; align-items:center; gap:2px;
 .visual-panel {min-width:0}
 .visual-panel h3 {color:var(--muted);font-size:.81rem;padding:2px 4px 7px}
 @media(max-width:1080px) { .canvas-dual {grid-template-columns:minmax(0,1fr)} }
+
+/* Experiment records and navigation */
+.record-actions,.snapshot-header,.snapshot-form,.compare-mode,.comparison-view-controls {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.snapshot-panel {padding:18px}
+.snapshot-form input {min-width:0;width:min(260px,100%)}
+.snapshot-form small,.snapshot-header small,.snapshot-version,.compare-hint {color:var(--muted)}
+.snapshot-message {color:var(--accent)}
+.snapshot-list {list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
+.snapshot-list li {border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:13px;min-width:0}
+.snapshot-header {justify-content:space-between}
+.snapshot-header h3 {margin:0;overflow-wrap:anywhere}
+.snapshot-list details,.comparison-config {margin-top:12px}
+.snapshot-list summary,.comparison-config summary {cursor:pointer;color:var(--muted)}
+.snapshot-values {display:flex;flex-wrap:wrap;gap:8px 16px}
+.snapshot-values div {min-width:0;overflow-wrap:anywhere}
+.snapshot-values dt {font-size:.8rem;color:var(--muted)}
+.snapshot-values dd {margin:0}
+.snapshot-config {padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
+.comparison-view-controls {margin:12px 0}
+.comparison-view-controls label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.compare-hint {display:block;margin:6px 0}
+.comparison-config td {white-space:pre-wrap;min-width:7rem;overflow-wrap:anywhere}
+.keyframes {display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-items:center;font-size:.8rem;color:var(--muted)}
+.keyframes select {width:100%;min-width:0}
+.keyframe-track {grid-column:1/-1;position:relative;border-top:1px solid var(--border);margin:0 4px 5px;height:4px}
+.keyframe-track i {position:absolute;height:6px;width:2px;top:-1px;background:var(--contour);transform:translateX(-50%)}
+.keyframe-track i.current {width:4px;background:var(--accent)}

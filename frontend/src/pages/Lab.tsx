@@ -1,24 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, BookOpen, ChevronRight, Code2, Columns2, FlaskConical, ListTree, Maximize2, Minimize2, PanelLeft, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
+import { Bookmark, BookOpen, ChevronRight, Code2, Columns2, FlaskConical, ListTree, Maximize2, Minimize2, PanelLeft, Pause, Play, RotateCcw, Save, SkipBack, SkipForward } from 'lucide-react';
 import { api, waitForRun } from '../engine/api';
 import { usePreferences } from '../engine/store';
+import { canonicalParams, useSnapshots } from '../engine/snapshots';
+import type { ExperimentSnapshot } from '../engine/snapshots';
 import type { Catalog, Detail, Params, ParamValue, Run, TraceEvent } from '../engine/types';
 import { Sidebar } from '../components/Shell';
 import { Parameters } from '../components/Parameters';
 import { Compare } from '../components/Comparison';
+import { SnapshotPanel } from '../components/Snapshots';
+import { Keyframes } from '../components/Keyframes';
 import { Markdown, Source } from '../components/Knowledge';
 import { show, Visualization } from '../visualizations/Views';
 
-const tabs = [{id:'knowledge',name:'原理与数学',icon:BookOpen},{id:'trace',name:'执行 Trace',icon:ListTree},{id:'source',name:'Python 源码',icon:Code2},{id:'compare',name:'实验对比',icon:Columns2}] as const;
-const defaults = (detail: Detail): Params => Object.fromEntries(detail.params.map(p=>[p.key,p.default]));
+const tabs = [{id:'knowledge',name:'原理与数学',icon:BookOpen},{id:'trace',name:'执行 Trace',icon:ListTree},{id:'source',name:'Python 源码',icon:Code2},{id:'compare',name:'实验对比',icon:Columns2},{id:'snapshots',name:'实验快照',icon:Save}] as const;
+const noEvents: TraceEvent[] = [];
 
-function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
+function LabExperiment({detail,catalog,snapshot,missingSnapshot}: {detail:Detail;catalog:Catalog;snapshot?:ExperimentSnapshot;missingSnapshot:boolean}) {
   const gallery = catalog.galleries.find(g=>g.id===detail.gallery);
   const saved = usePreferences.getState().experiments[detail.id];
-  const [params,setParams] = useState<Params>(()=>({...defaults(detail),...saved?.params}));
-  const [seed,setSeed] = useState<number|string>(saved?.seed ?? 42);
+  const [params,setParams] = useState<Params>(()=>canonicalParams(detail,snapshot?.params??saved?.params));
+  const [seed,setSeed] = useState<number|string>(snapshot?.seed ?? saved?.seed ?? 42);
   const [run,setRun] = useState<Run|null>(null);
   const [step,setStep] = useState(0);
   const [playing,setPlaying] = useState(false);
@@ -35,11 +39,12 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const favorite = usePreferences(s=>s.favorites.includes(detail.id));
   const toggle = usePreferences(s=>s.toggleFavorite);
   const knowledge = useQuery({queryKey:['knowledge',detail.id],queryFn:()=>api.knowledge(detail.id)});
-  const events = run?.events ?? [];
+  const events = run?.events ?? noEvents;
   const frame = events[step];
   const views = frame?.state.views ?? [];
   const visualIndex = Math.max(0, views.findIndex(view=>view.title===selectedVisual));
   const nextVisual = dual && views.length > 1 ? views[(visualIndex+1)%views.length] : null;
+  const fromSnapshot = snapshot && seed===snapshot.seed && detail.params.every(field=>params[field.key]===(snapshot.params[field.key]??field.default));
   const ended = events.length>0 && step===events.length-1;
   const metricEntries = Object.entries(frame?.metrics??{});
 
@@ -57,7 +62,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
       if (controller.signal.aborted) return;
       setRun(result); setStep(0); setSelectedVisual(null); setDirty(false);
       setPlaying(auto && result.events.length>1);
-      usePreferences.getState().save(detail.id,nextParams,Number(nextSeed));
+      usePreferences.getState().save(detail.id,result.params,result.seed);
     } catch (failure) {
       if (!controller.signal.aborted) setError((failure as Error).message);
     } finally {
@@ -108,7 +113,9 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
           <button className="icon-button" aria-label={sidebar?'折叠展品导航':'展开展品导航'} aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><PanelLeft size={17}/></button>
           <button className="icon-button" aria-label={expanded?'退出画布放大':'放大画布'} aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
         </div></div>
+        {missingSnapshot && <p className="notice error" role="alert">此浏览器中找不到该实验快照。 <Link to="/experiments">查看实验历史</Link></p>}
         <div className="experiment-status"><span className={`run-status ${ended&&!dirty?'completed':''}`} role="status">{busy || (error?'实验出错':dirty?'参数已修改':playing?'播放中':ended?'实验已完成':step>0?'已暂停':run?'就绪':'等待运行')}</span>
+          {fromSnapshot && !dirty && <small>来自快照 · {snapshot.name}</small>}
           {frame && <span>{dirty ? '上次运行 · ' : ''}{frame.phase}</span>}</div>
         {error && <div className="notice error" role="alert">{error}</div>}
         {!!views.length ? <div className="canvas-content">
@@ -134,11 +141,12 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
           </div>
           <div className="timeline"><input aria-label="实验时间轴" type="range" min="0" max={Math.max(events.length-1,0)} value={step} disabled={events.length<2||Boolean(busy)}
             onChange={e=>jump(Number(e.target.value))}/><span className="mono">{events.length?step+1:0} / {events.length}</span></div>
+          <Keyframes events={events} step={step} disabled={Boolean(busy)} jump={jump}/>
         </div>
       </section>
       {!expanded && <aside className="lab-settings">
         <Parameters detail={detail} params={params} seed={seed} setParam={(key:string,value:ParamValue)=>update({...params,[key]:value})}
-          setSeed={next=>update(params,next)} preset={name=>update({...defaults(detail),...detail.presets[name]})} reset={()=>update(defaults(detail),42)}/>
+          setSeed={next=>update(params,next)} preset={name=>update(canonicalParams(detail,detail.presets[name]))} reset={()=>update(canonicalParams(detail),42)}/>
         <div className="metric-panel"><div className="panel-header"><h2>实时指标</h2></div>
           {metricEntries.length ? <dl>{metricEntries.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{show(value)}</dd></div>)}</dl> : <p className="empty-inline">运行后显示计算指标。</p>}
         </div>
@@ -151,6 +159,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
         {tab==='knowledge' && knowledge.data && <Markdown data={knowledge.data}/>}
         {tab==='source' && knowledge.data && <Source data={knowledge.data} event={frame}/>}
         {tab==='trace' && <TracePanel frame={frame} events={events} jump={jump}/>}
+        {tab==='snapshots' && <SnapshotPanel run={!dirty&&!busy?run:null} algorithmId={detail.id} title={detail.title}/>}
         {tab==='compare' && <Compare key={`${seed}|${JSON.stringify(params)}`} detail={detail} params={params} seed={seed}/>}
       </section>
     </div>
@@ -170,8 +179,12 @@ function TracePanel({frame,events,jump}: {frame?:TraceEvent;events:TraceEvent[];
 
 export default function Lab({catalog}: {catalog:Catalog}) {
   const id = useParams().id ?? '';
+  const [search] = useSearchParams();
+  const snapshotId = search.get('snapshot');
+  const snapshot = useSnapshots(state=>state.items.find(item=>item.id===snapshotId && item.algorithmId===id));
   const query=useQuery({queryKey:['detail',id],queryFn:()=>api.detail(id)});
-  return query.data ? <LabExperiment key={query.data.id} detail={query.data} catalog={catalog}/>
+  return query.data ? <LabExperiment key={query.data.id+'|'+(snapshotId??'')} detail={query.data} catalog={catalog}
+      snapshot={snapshot} missingSnapshot={Boolean(snapshotId&&!snapshot)}/>
     : <div className="container standalone" role={query.error?'alert':'status'}><h1>{query.error?'无法打开展品':'正在加载展品…'}</h1>
       {query.error && <><p>{query.error.message}</p><Link className="button secondary" to="/exhibits">返回算法目录</Link></>}</div>;
 }

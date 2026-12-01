@@ -177,5 +177,5 @@ EXHIBITS = [Exhibit(
         Param("budget", "Context Window Budget", "integer", 48, "上下文最多可容纳的本地词项数。", 0, 512),
         Param("query_delay", "末次写入后等待步数", "integer", 0, "用于观察查询时的有效期淘汰。", 0, 30),
     ], run, {"偏重相关性": {"strategy": "relevant", "short_capacity": 0}, "小容量": {"capacity": 2, "budget": 26}},
-    compare_key="strategy", preview="text",
+    compare_key="strategy", compare_options=('budget', 'capacity', 'top_k', 'short_capacity'), preview="text",
 )]

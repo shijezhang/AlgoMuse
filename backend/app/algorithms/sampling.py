@@ -101,5 +101,5 @@ EXHIBITS = [Exhibit(
         Param("samples", "重复采样次数", "integer", 1000, "固定种子时使用相同的均匀随机数序列。", 1, 10000),
     ], run, {"Greedy": {"method": "greedy"}, "更高温度": {"method": "temperature", "temperature": 2},
              "Top-K": {"method": "top_k"}},
-    compare_key="top_p", preview="bars",
+    compare_key="top_p", compare_options=('method', 'temperature', 'top_k'), preview="bars",
 )]

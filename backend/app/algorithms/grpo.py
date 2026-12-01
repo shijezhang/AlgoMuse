@@ -125,7 +125,7 @@ def run(params, trace):
                          columns=["样本", "答案", "A", "Ratio", "ρA", "Clip × A", "取较小项", "代理目标梯度"], rows=step_rows),
                     *policy_views(),
                 ],
-            }, update_metrics)
+            }, update_metrics, event_type="policy_update")
     metrics = {**update_metrics, "初始期望奖励": history[0], "参考正确答案概率": float(reference[-1])}
     trace.emit("训练完成", "期望奖励用当前策略对四个答案的规则奖励加权求和。参考策略全程冻结。", {
         "policy": after, "reference": reference, "views": policy_views(),
@@ -151,5 +151,5 @@ EXHIBITS = [Exhibit(
         "稀疏奖励": {"reward": "binary", "group_size": 8},
         "参考策略约束": {"beta": 0.65, "clip": 0.1},
         "组内奖励完全相同": {"reward": "equal", "beta": 0.12},
-    }, "beta", "line",
+    }, "beta", "line", compare_options=("group_size", "reward", "clip"),
 )]

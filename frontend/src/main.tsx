@@ -8,6 +8,7 @@ import type { Catalog } from './engine/types';
 import { Collection, Directory, Home } from './pages/Museum';
 import './styles.css';
 
+const Experiments = lazy(()=>import('./components/Snapshots').then(module=>({default:module.Experiments})));
 const Lab = lazy(()=>import('./pages/Lab'));
 const client = new QueryClient({defaultOptions:{queries:{staleTime:300_000,retry:1,refetchOnWindowFocus:false}}});
 
@@ -33,6 +34,7 @@ function App() {
     <Route path="/galleries/:id" element={<GalleryRoute catalog={catalog}/>}/>
     <Route path="/exhibits" element={<Directory catalog={catalog}/>}/>
     <Route path="/exhibits/:id" element={<Lab catalog={catalog}/>}/>
+    <Route path="/experiments" element={<Experiments catalog={catalog}/>}/>
     <Route path="/collection" element={<Collection catalog={catalog}/>}/>
     <Route path="*" element={<NotFound/>}/>
   </Routes></Suspense></Shell>;

@@ -103,5 +103,5 @@ EXHIBITS = [Exhibit(
         Param("c", "惩罚参数 C", "number", 1., "越大越惩罚训练间隔违例。", .001, 1000),
         Param("gamma", "Gamma", "number", .5, "仅 RBF 生效，用于控制单个样本的影响范围。", .0001, 20),
     ], run, {"XOR · RBF": {"kernel": "rbf", "points": XOR, "gamma": .15}, "软间隔 · 重叠样本": {"points": OVERLAP, "c": .2}},
-    compare_key="kernel", preview="scatter",
+    compare_key="kernel", compare_options=('c', 'gamma'), preview="scatter",
 )]

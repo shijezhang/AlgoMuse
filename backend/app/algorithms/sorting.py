@@ -25,13 +25,13 @@ class SortSteps:
         self.trace = trace
         self.counts = {"比较次数": 0, "交换次数": 0, "主数组写入": 0, "辅助缓冲写入": 0}
 
-    def show(self, phase, explanation, indices=(), **detail):
+    def show(self, phase, explanation, indices=(), *, event_type="state", **detail):
         done = range(len(self.values)) if phase == "已排序" else detail.get("done", [])
         self.trace.emit(phase, explanation, {
             "values": self.values,
             **detail,
             "views": [view("bars", "当前数组", values=self.values, active=list(indices), done=list(done))],
-        }, self.counts, event_type="complete" if phase == "已排序" else "state")
+        }, self.counts, event_type="complete" if phase == "已排序" else event_type)
 
     def compare(self, left, right, indices, **detail):
         self.counts["比较次数"] += 1
@@ -61,7 +61,7 @@ def bubble(steps):
             if steps.compare(values[i], values[j], (i, j)) > 0:
                 steps.swap(i, j)
                 changed = True
-        steps.show("有序后缀", f"索引 {end} 起的后缀已排序。", done=list(range(end, len(values))))
+        steps.show("有序后缀", f"索引 {end} 起的后缀已排序。", done=list(range(end, len(values))), event_type="sort_pass")
         if not changed:
             break
 
@@ -77,7 +77,7 @@ def insertion(steps):
             j -= 1
         if j != i:
             steps.write(j, key)
-        steps.show("有序前缀", f"索引 0 至 {i} 已排序。", done=list(range(i + 1)))
+        steps.show("有序前缀", f"索引 0 至 {i} 已排序。", done=list(range(i + 1)), event_type="sort_pass")
 
 
 def merge(steps):
@@ -104,6 +104,8 @@ def merge(steps):
                 value = right[j]
                 j += 1
             steps.write(target, value, left_remaining=left[i:], right_remaining=right[j:])
+        steps.show("归并完成", f"区间 [{start}, {end}) 已合并为有序区间。",
+                   event_type="sort_pass", interval=[start, end])
 
     sort(0, len(values))
 
@@ -122,7 +124,7 @@ def quick(steps):
                 steps.swap(i, boundary, pivot=pivot)
                 boundary += 1
         steps.swap(boundary, hi, pivot=pivot)
-        steps.show("分区完成", f"基准落在索引 {boundary}，继续递归处理两侧。", (boundary,), pivot=pivot)
+        steps.show("分区完成", f"基准落在索引 {boundary}，继续递归处理两侧。", (boundary,), pivot=pivot, interval=[lo, hi], pivot_index=boundary, event_type="partition")
         sort(lo, boundary - 1)
         sort(boundary + 1, hi)
 
@@ -144,7 +146,7 @@ def heap(steps):
 
     for root in range(len(values) // 2 - 1, -1, -1):
         sift_down(root, len(values))
-    steps.show("建堆完成", "每个父节点的值大于或等于它的子节点。", (0,), heap_size=len(values))
+    steps.show("建堆完成", "每个父节点的值大于或等于它的子节点。", (0,), heap_size=len(values), event_type="sort_pass")
     for end in range(len(values) - 1, 0, -1):
         steps.swap(0, end, heap_size=end, done=list(range(end, len(values))))
         sift_down(0, end)

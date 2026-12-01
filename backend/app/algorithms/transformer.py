@@ -79,7 +79,7 @@ def activation_stage(trace, label, description, tensors, visuals=None):
         "shapes": shapes, **tensors,
         "views": [view("table", "张量形状", columns=["张量", "形状"], rows=list(shapes.items())),
                   *(visuals if visuals is not None else [mat(name, tensor) for name, tensor in tensors.items()])],
-    }, {"当前张量数": len(shapes)})
+    }, {"当前张量数": len(shapes)}, event_type="module")
 
 
 def forward(model, tokens, ops, previous=None, trace=None):
