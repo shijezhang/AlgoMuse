@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.exhibit_resources import CONTENT
 from app.main import app
-from app.registry import GALLERIES, REGISTRY
+from app.registry import REGISTRY, catalog as registered_catalog
 
 @pytest.fixture
 def client():
@@ -25,7 +25,7 @@ def finish(client, job):
 def test_catalog_and_source(client):
     health = client.get("/api/health").json()
     catalog = client.get("/api/catalog").json()
-    assert catalog["galleries"] == GALLERIES
+    assert catalog == registered_catalog()
     assert health["exhibit_count"] == len(catalog["exhibits"]) == len(REGISTRY)
     assert {exhibit["id"] for exhibit in catalog["exhibits"]} == set(REGISTRY)
     previews = client.get("/api/previews").json()

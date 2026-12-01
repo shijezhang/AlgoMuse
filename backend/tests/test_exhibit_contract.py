@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from app import exhibit_resources
 from app.exhibit_resources import CONTENT
-from app.registry import GALLERIES, REGISTRY
+from app.registry import REGISTRY, catalog
 
 
 def test_registered_exhibits_and_markdown_have_the_same_ids():
@@ -10,10 +10,11 @@ def test_registered_exhibits_and_markdown_have_the_same_ids():
 
 
 def test_gallery_roadmaps_only_reference_distinct_exhibits_in_the_same_gallery():
-    gallery_ids = [gallery["id"] for gallery in GALLERIES]
+    galleries = catalog()["galleries"]
+    gallery_ids = [gallery["id"] for gallery in galleries]
     assert len(gallery_ids) == len(set(gallery_ids))
 
-    for gallery in GALLERIES:
+    for gallery in galleries:
         roadmap = gallery["roadmap"]
         assert len(roadmap) == len(set(roadmap)), gallery["id"]
         members = {exhibit.id for exhibit in REGISTRY.values() if exhibit.gallery == gallery["id"]}

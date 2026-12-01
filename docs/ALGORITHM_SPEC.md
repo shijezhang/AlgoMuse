@@ -1,6 +1,6 @@
 # 展品开发规范
 
-在 `backend/app/algorithms` 增加模块并导出 `EXHIBITS` 列表。每个展品定义唯一 ID、所属展馆、名称、标签、难度、实验参数、预设、运行函数以及可选的比较配置。运行函数接受 `(params, ctx)`，通过 `ctx.rng` 取得独立随机源，调用 `ctx.emit(phase, explanation, state, metrics)` 记录快照，再返回最终指标和结果字典。长循环定期调用 `ctx.check()`。
+在 `backend/app/algorithms` 增加公开展品模块并导出 `EXHIBITS` 列表。共享计算模块用 `_` 开头，展品之间通过这些计算模块复用公式。每个展品定义唯一 ID、所属展馆、名称、标签、难度、实验参数、预设、运行函数以及可选的比较配置。运行函数接受 `(params, ctx)`，通过 `ctx.rng` 取得独立随机源，调用 `ctx.emit(phase, explanation, state, metrics)` 记录快照，再返回最终指标和结果字典。长循环定期调用 `ctx.check()`。
 
 `state.views` 使用带 `kind` 与 `title` 的 JSON 图块。展品可组合图块。通过同一帧的 state 字段暴露关键中间变量。只有需要该信息才能理解计算时才记录完整矩阵或序列。
 
