@@ -7,7 +7,7 @@ import { experimentSeed } from '../engine/openapi.generated';
 import { usePreferences } from '../engine/store';
 import { useExperimentJob } from '../engine/useExperimentJob';
 import type { Catalog, Detail, Params, ParamValue, Run, TraceEvent } from '../engine/types';
-import { Sidebar } from '../components/Shell';
+import { ExhibitNavigation } from '../components/ExhibitNavigation';
 import { Parameters } from '../components/Parameters';
 import { Compare } from '../components/Comparison';
 import { Markdown, Source } from '../components/Knowledge';
@@ -100,7 +100,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
         <button className={`button secondary ${favorite?'bookmarked':''}`} onClick={()=>toggle(detail.id)} aria-pressed={favorite}><Bookmark size={17}/>{favorite?'已收藏':'收藏'}</button></div>
     </div>
     <div className={`lab-layout ${expanded?'expanded':''} ${!sidebar?'sidebar-closed':''}`}>
-      {!expanded && sidebar && <Sidebar key={detail.id} catalog={catalog} current={detail.id}/>}
+      {!expanded && sidebar && <ExhibitNavigation catalog={catalog} current={detail.id}/>}
       <section className="canvas-panel" aria-label="实验画布">
         <div className="panel-header"><div className="panel-title"><FlaskConical size={17}/><h2>交互实验</h2></div><div className="panel-actions">
           <button className="icon-button" aria-label={sidebar?'折叠展品导航':'展开展品导航'} aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><PanelLeft size={17}/></button>

@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bookmark, Boxes, ChartNoAxesCombined, ChevronDown, Command, Layers3, Menu, Monitor, Moon, Network, Search, SlidersHorizontal, Sun, Workflow, X } from 'lucide-react';
+import { Bookmark, Command, Menu, Monitor, Moon, Search, Sun, X } from 'lucide-react';
 import type { Catalog, Exhibit } from '../engine/types';
 import { usePreferences } from '../engine/store';
 
-export const galleryIcons = { boxes: Boxes, chart: ChartNoAxesCombined, network: Network, layers: Layers3, sliders: SlidersHorizontal, workflow: Workflow };
-
-export function Mark() {
+function Mark() {
   return <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
     <rect width="36" height="36" rx="10" fill="currentColor"/>
     <path d="M18 6.8 28 12.5v11L18 29.2 8 23.5v-11L18 6.8Z M8 12.5l10 5.7 10-5.7M18 18.2v11M13 9.6l10 5.7" fill="none" stroke="var(--logo-ink)" strokeWidth="1.35" strokeLinejoin="round"/>
@@ -108,19 +106,4 @@ export function Shell({catalog,children}: {catalog: Catalog; children:ReactNode}
     <footer className="footer"><div><Link to="/" className="brand"><Mark/><span>Algorithm Museum</span></Link><span>本地算法实验室</span></div><Link to="/exhibits">浏览算法目录</Link></footer>
     {search && <Palette catalog={catalog} onClose={()=>setSearch(false)}/>}
   </>;
-}
-
-export function Sidebar({catalog,current}: {catalog:Catalog;current:string}) {
-  return <nav className="exhibit-nav" aria-label="展品导航">
-    <Link className="minor-link" to="/exhibits">全部算法</Link>
-    {catalog.galleries.map(gallery=>{
-      const exhibits = catalog.exhibits.filter(item=>item.gallery===gallery.id);
-      const Icon = galleryIcons[gallery.icon as keyof typeof galleryIcons] ?? Boxes;
-      if (!exhibits.length) return null;
-      return <details key={gallery.id} open={exhibits.some(item=>item.id===current) || undefined}>
-        <summary className={`accent-${gallery.accent}`}><Icon size={16}/><span>{gallery.title}</span><ChevronDown size={14} className="summary-chevron"/></summary>
-        <div>{exhibits.map(item=><NavLink key={item.id} to={'/exhibits/'+item.id}>{item.title}</NavLink>)}</div>
-      </details>;
-    })}
-  </nav>;
 }

@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, Bookmark, Boxes, ChevronRight, Clock3, FlaskConical, LibraryBig, Play, Search, SquareTerminal } from 'lucide-react';
-import { galleryIcons } from '../components/Shell';
+import { ArrowDown, Bookmark, ChevronRight, Clock3, FlaskConical, LibraryBig, Play, Search, SquareTerminal } from 'lucide-react';
+import { GalleryIcon } from '../components/GalleryIcon';
 import { api } from '../engine/api';
 import { experimentSeed } from '../engine/openapi.generated';
 import { usePreferences } from '../engine/store';
 import type { Exhibit, Catalog, Gallery, Previews, View } from '../engine/types';
 import { Visualization } from '../visualizations/Views';
 
-export function usePreviews() {
+function usePreviews() {
   return useQuery({queryKey:['previews'], queryFn:api.previews, staleTime:Infinity});
 }
 
@@ -34,9 +34,8 @@ function ExhibitCards({catalog,items,previews}: {catalog:Catalog;items:Exhibit[]
 }
 
 function GalleryCard({gallery,count}: {gallery: Gallery;count: number}) {
-  const Icon = galleryIcons[gallery.icon as keyof typeof galleryIcons] ?? Boxes;
   return <Link to={'/galleries/'+gallery.id} className={`gallery-card accent-${gallery.accent}`}>
-    <div className="gallery-card-top"><span className="gallery-icon"><Icon size={22} strokeWidth={1.6}/></span><span className="tag">{count} 个展品</span></div>
+    <div className="gallery-card-top"><span className="gallery-icon"><GalleryIcon name={gallery.icon} size={22} strokeWidth={1.6}/></span><span className="tag">{count} 个展品</span></div>
     <h3>{gallery.title}<ChevronRight size={17} className="gallery-chevron"/></h3>
     <p className="english">{gallery.english}</p><p>{gallery.description}</p>
   </Link>;
@@ -86,12 +85,11 @@ export function Directory({catalog,gallery}: {catalog:Catalog;gallery?:Gallery})
   const [filter,setFilter] = useState('');
   const previews = usePreviews().data;
   const items = catalog.exhibits.filter(item=>!gallery || item.gallery===gallery.id);
-  const Icon = gallery ? galleryIcons[gallery.icon as keyof typeof galleryIcons] ?? Boxes : LibraryBig;
   const visible = items.filter(item=>(!difficulty || item.difficulty===difficulty) && (!tag || item.tags.includes(tag))
     && [item.title,item.english,item.description,...item.tags].join(' ').toLowerCase().includes(filter.toLowerCase().trim()));
   return <div className={`container directory accent-${gallery?.accent ?? 'purple'}`}>
     <div className="breadcrumbs"><Link to="/">首页</Link><ChevronRight size={14}/>{gallery ? <><Link to="/#galleries">展馆</Link><ChevronRight size={14}/><span>{gallery.title}</span></> : <span>算法目录</span>}</div>
-    <section className="directory-intro"><span className="gallery-icon"><Icon size={28}/></span><h1>{gallery?.title ?? '算法目录'}</h1>
+    <section className="directory-intro"><span className="gallery-icon">{gallery ? <GalleryIcon name={gallery.icon} size={28}/> : <LibraryBig size={28}/>}</span><h1>{gallery?.title ?? '算法目录'}</h1>
       {gallery && <span className="english">{gallery.english}</span>}
       <p>{gallery?.description ?? '按名称、难度和技术标签查找实验。'}</p></section>
     {gallery && items.length>0 && <section className="roadmap"><h2>推荐学习顺序</h2><ol>{gallery.roadmap.flatMap(id=>items.filter(item=>item.id===id)).map(item=><li key={item.id}><Link to={'/exhibits/'+item.id}>{item.title}</Link></li>)}</ol></section>}

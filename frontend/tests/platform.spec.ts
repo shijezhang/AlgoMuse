@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Catalog } from '../src/engine/types';
 
 test('首页、键盘搜索、收藏、最近访问、主题', async ({page})=>{
   await page.goto('/');
@@ -92,19 +93,24 @@ test('注意力可切换因果遮罩并查看 Query 分布', async ({page})=>{
   await expect(page.getByRole('heading',{name:'实验参数'})).toBeVisible();
 });
 
-test('六大展馆的学习顺序与目录筛选', async ({page})=>{
+test('展馆按目录呈现学习顺序并支持目录筛选', async ({page, request})=>{
   await page.setViewportSize({width:390,height:844});
-  const galleries = {'classical':3,'machine-learning':4,'deep-learning':3,'llm':4,'post-training':4,'agent':2};
-  for (const [id,count] of Object.entries(galleries)) {
-    await page.goto('/galleries/'+id);
-    await expect(page.locator('.roadmap li')).toHaveCount(count);
-    await expect(page.locator('.exhibit-card')).toHaveCount(count);
+  const response = await request.get('/api/catalog');
+  await expect(response).toBeOK();
+  const catalog: Catalog = await response.json();
+  for (const gallery of catalog.galleries) {
+    await page.goto('/galleries/'+gallery.id);
+    await expect(page.locator('.roadmap li a')).toHaveText(gallery.roadmap.map(id =>
+      catalog.exhibits.find(item => item.id === id)!.title));
+    await expect(page.locator('.exhibit-card h3')).toHaveText(catalog.exhibits
+      .filter(item => item.gallery === gallery.id).map(item => item.title));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   }
+  await page.goto('/galleries/agent');
   await page.getByLabel('筛选算法').fill('不匹配');
   await expect(page.getByText('没有符合筛选条件的展品。')).toBeVisible();
-  await page.getByLabel('筛选算法').fill('Agent');
-  await expect(page.locator('.exhibit-card')).toHaveCount(1);
+  await page.getByLabel('筛选算法').fill('Agent 执行与决策');
+  await expect(page.getByRole('heading',{name:'Agent 执行与决策'})).toBeVisible();
   await page.emulateMedia({colorScheme:'light'});
   await page.getByLabel('界面主题').selectOption('system');
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
