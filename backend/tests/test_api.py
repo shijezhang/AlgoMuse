@@ -1,0 +1,50 @@
+from time import sleep
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def finish(job):
+    for _ in range(150):
+        result = client.get(f"/api/runs/{job['run_id']}").json()
+        if result["status"] in {"completed", "failed", "cancelled"}:
+            return result
+        sleep(.01)
+    raise AssertionError("experiment did not finish")
+
+
+def test_catalog_and_source():
+    health = client.get("/api/health").json()
+    catalog = client.get("/api/catalog").json()
+    assert len(catalog["galleries"]) == 6
+    assert health["exhibit_count"] == len(catalog["exhibits"])
+    for exhibit in catalog["exhibits"]:
+        identifier = exhibit["id"]
+        assert client.get(f"/api/exhibits/{identifier}").json()["params"]
+        knowledge = client.get(f"/api/exhibits/{identifier}/knowledge").json()
+        assert knowledge["markdown"].strip() and knowledge["source"]["text"].strip()
+
+
+def test_comparison_and_reported_validation():
+    response = client.post("/api/exhibits/sorting/compare", json={
+        "variants": [{"method": "bubble"}, {"method": "merge"}], "seed": 11,
+    })
+    assert response.status_code == 202, response.text
+    comparison = finish(response.json())
+    assert comparison["status"] == "completed", comparison
+    runs = comparison["result"]["runs"]
+    assert [r["params"]["method"] for r in runs] == ["bubble", "merge"]
+    assert all(r["seed"] == 11 and r["events"] for r in runs)
+    assert client.post("/api/exhibits/sorting/runs", json={"seed": -1}).status_code == 422
+    assert client.post("/api/exhibits/sorting/runs", json={"params": {"unknown": True}}).status_code == 422
+    assert client.get("/api/runs/unknown").json()["error"]["code"] == "not_found"
+    invalid = client.post("/api/exhibits/sorting/runs", json={"params": {"values": "word"}}).json()
+    assert finish(invalid)["error"]["code"] == "invalid_input"
+
+
+def test_request_bounds():
+    assert client.post("/api/exhibits/sorting/runs", content=b"x" * 300_001).status_code == 413
+    assert client.post("/api/exhibits/sorting/runs", json={}, headers={"Origin": "https://example.com"}).status_code == 403

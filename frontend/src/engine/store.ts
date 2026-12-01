@@ -1,0 +1,18 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { Params } from './types';
+
+type Theme = 'dark' | 'light' | 'system';
+type Preferences = {
+  theme: Theme; favorites: string[]; recent: string[]; experiments: Record<string, {params: Params; seed: number}>;
+  setTheme: (theme: Theme) => void; toggleFavorite: (id: string) => void;
+  visit: (id: string) => void; save: (id: string, params: Params, seed: number) => void;
+};
+
+export const usePreferences = create<Preferences>()(persist((set) => ({
+  theme: 'dark', favorites: [], recent: [], experiments: {},
+  setTheme: (theme) => set({theme}),
+  toggleFavorite: (id) => set(({favorites}) => ({favorites: favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id]})),
+  visit: (id) => set(({recent}) => ({recent: [id, ...recent.filter(item => item !== id)].slice(0, 10)})),
+  save: (id, params, seed) => set(({experiments}) => ({experiments: {...experiments, [id]: {params, seed}}})),
+}), { name: 'algorithm-museum-v1' }));

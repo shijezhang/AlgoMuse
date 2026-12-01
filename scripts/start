@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$PWD"
+mkdir -p .museum
+api_port="${MUSEUM_API_PORT:-8000}"
+web_port="${MUSEUM_WEB_PORT:-5173}"
+for service in api web; do
+  if [[ -s ".museum/$service.pid" ]] && kill -0 "$(cat ".museum/$service.pid")" 2>/dev/null; then
+    printf '已有服务在运行，停止命令为 scripts/stop\n' >&2
+    exit 1
+  fi
+done
+test -x backend/.venv/bin/uvicorn && test -f frontend/node_modules/vite/bin/vite.js || {
+  printf '请先运行 scripts/setup\n' >&2
+  exit 1
+}
+backend/.venv/bin/python - "$root" "$api_port" "$web_port" <<'PYTHON'
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+root, api_port, web_port = sys.argv[1:]
+processes = {
+    "api": [f"{root}/backend/.venv/bin/uvicorn", "app.main:app", "--app-dir",
+            f"{root}/backend", "--host", "127.0.0.1", "--port", api_port],
+    "web": ["node", f"{root}/frontend/node_modules/vite/bin/vite.js",
+            f"{root}/frontend", "--port", web_port],
+}
+for name, command in processes.items():
+    with open(f".museum/{name}.log", "wb") as log:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
+                                   stderr=subprocess.STDOUT, start_new_session=True,
+                                   env={**os.environ, "MUSEUM_API_PORT": api_port})
+    Path(f".museum/{name}.pid").write_text(str(process.pid))
+PYTHON
+for _ in {1..60}; do
+  if ! kill -0 "$(cat .museum/api.pid)" "$(cat .museum/web.pid)" 2>/dev/null; then break; fi
+  if curl -fsS "http://127.0.0.1:$web_port/api/health" >/dev/null 2>&1; then
+    printf 'Algorithm Museum  http://127.0.0.1:%s\n' "$web_port"
+    exit 0
+  fi
+  sleep .2
+done
+printf '启动失败，查看 .museum/api.log 与 .museum/web.log\n' >&2
+scripts/stop
+exit 1

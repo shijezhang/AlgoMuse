@@ -1,0 +1,49 @@
+import type { Catalog, Comparison, Detail, Job, Knowledge, Params, Run, View } from './types';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch('/api' + path, init);
+  } catch (error) {
+    if (init?.signal?.aborted) throw error;
+    throw new Error('连接不到实验服务，请确认本地服务已启动。');
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.error?.message || `请求失败（${response.status}）。`);
+  }
+  return response.json();
+}
+
+const post = (body: unknown): RequestInit => ({
+  method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body),
+});
+
+export const api = {
+  catalog: () => request<Catalog>('/catalog'),
+  detail: (id: string) => request<Detail>('/exhibits/' + id),
+  knowledge: (id: string) => request<Knowledge>(`/exhibits/${id}/knowledge`),
+  previews: () => request<Record<string, View[]>>('/previews'),
+  run: (id: string, params: Params, seed: number) => request<Job<Run>>(`/exhibits/${id}/runs`, post({params, seed})),
+  compare: (id: string, variants: Params[], seed: number) => request<Job<Comparison>>(`/exhibits/${id}/compare`, post({variants, seed})),
+  job: <T>(jobId: string, signal: AbortSignal) => request<Job<T>>('/runs/' + jobId, {signal}),
+  cancel: (jobId: string) => request<Job<unknown>>('/runs/' + jobId, {method: 'DELETE'}),
+};
+
+export async function waitForRun<T>(job: Job<T>, signal: AbortSignal, onStatus: (value: Job<T>['status']) => void): Promise<T> {
+  const cancel = () => { void api.cancel(job.run_id).catch(() => {}); };
+  if (signal.aborted) { cancel(); throw new DOMException('Run cancelled', 'AbortError'); }
+  signal.addEventListener('abort', cancel, {once: true});
+  try {
+    let current = job;
+    while (current.status === 'queued' || current.status === 'running') {
+      onStatus(current.status);
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+      current = await api.job<T>(job.run_id, signal);
+    }
+    if (current.status === 'completed' && current.result) return current.result;
+    throw new Error(current.error?.message || '实验已取消。');
+  } finally {
+    signal.removeEventListener('abort', cancel);
+  }
+}
