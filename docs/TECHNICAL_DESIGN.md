@@ -10,7 +10,7 @@
 
 ## HTTP 协议
 
-以 `/api` 为前缀。GET `/health`、`/catalog`、`/exhibits/{id}` 和 `/exhibits/{id}/knowledge` 提供健康、目录、参数和知识。POST `/exhibits/{id}/runs` 接收 `{params, seed}`。GET `/runs/{id}` 查询状态及完成结果，DELETE `/runs/{id}` 请求取消。POST `/exhibits/{id}/compare` 接收同种子的 2–3 组参数。错误为 `{error:{code,message}}`。
+以 `/api` 为前缀。GET `/health`、`/catalog`、`/previews`、`/exhibits/{id}` 和 `/exhibits/{id}/knowledge` 提供健康、目录、缩略图、参数和知识。预览响应以展品 ID 为键、图块数组为值。POST `/exhibits/{id}/runs` 接收 `{params, seed}`。GET `/runs/{id}` 查询状态及完成结果，DELETE `/runs/{id}` 请求取消。POST `/exhibits/{id}/compare` 接收同种子的 2–3 组参数。已处理的 API 错误使用 `{error:{code,message}}`，任务内的异步错误位于状态响应的 `error` 字段。非法 Host 由入口中间件返回纯文本 400。具体状态码和响应结构由服务的 `/openapi.json` 提供。
 
 Trace envelope 包含 schema_version、algorithm_id、run_id、seed、events、result、elapsed_ms。每个事件含 step、phase、event_type、state、metrics、explanation、code_reference。state 可以携带可视图块 `views`，以及用于原始数据检查的字段。展示计时使用后端本机单次测量，适用于观察，受到运行规模与运行环境影响。
 

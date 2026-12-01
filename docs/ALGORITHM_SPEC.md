@@ -28,5 +28,5 @@
 1. 创建 `backend/app/algorithms/example.py`，从 `app.core` 使用 `Exhibit`、`Param`、`Trace` 和 `view`。定义计算函数及 `EXHIBITS = [Exhibit(...)]`，重启 API 后由注册表自动发现。
 2. 需要固定的学习顺序时，将新 ID 加入 `registry.py` 对应展馆的 `roadmap`。未显式排序的展品会自动出现在展馆后部。
 3. 将 `content/exhibits/example.md` 与 Python 模块对应。知识区使用同一个 ID 读取 Markdown，可用 LaTeX 和相对仓库外的公开参考链接。
-4. 在 `backend/tests` 添加能独立校验核心计算的测试。通用契约测试会自动运行新展品的默认参数与预设。浏览器验收应把新 ID 加入 `frontend/tests/exhibits.spec.ts`。
+4. 在 `backend/tests` 添加能独立校验核心计算的测试。通用契约测试会自动运行新展品的默认参数与预设。Playwright 依据内容文件自动发现每个展品，后端测试检查内容和注册 ID 一一对应。
 5. 运行 `scripts/test`。源代码联动指向发射事件的位置，图块必须可由当前事件复现。高频循环应调用 `Trace.check()`，按实际需要保留中间量。

@@ -34,10 +34,11 @@
 ./scripts/benchmark
 ```
 
-`scripts/test` 运行 pytest、TypeScript/Vite 构建及 Playwright Chromium 测试。浏览器测试使用独立的 8030 和 5183 端口。服务运行后可在 [本地 API 文档](http://127.0.0.1:8000/docs) 查看接口及类型。
+`scripts/test` 运行 pytest、模块依赖检查、TypeScript/Vite 构建及 Playwright Chromium 测试。浏览器测试默认使用 8030 和 5183 端口。并行验证多个 worktree 时可分别设置 `MUSEUM_E2E_API_PORT` 与 `MUSEUM_E2E_WEB_PORT`。服务运行后可在 [本地 API 文档](http://127.0.0.1:8000/docs) 查看接口及类型。
 
 前端位于 `frontend`，后端及算法位于 `backend`，学习内容位于 `content/exhibits`。主要依赖由 `frontend/package-lock.json` 和 `backend/uv.lock` 锁定。
 
 - [产品需求](docs/PRD.md)、[技术设计](docs/TECHNICAL_DESIGN.md)、[视觉规范](docs/DESIGN_SYSTEM.md)
 - [新增展品指南](docs/ALGORITHM_SPEC.md)、[开发计划](docs/DEVELOPMENT_PLAN.md)、[开发进度](docs/DEVELOPMENT_PROGRESS.md)
 - [测试报告](docs/TEST_REPORT.md)、[已知限制](docs/LIMITATIONS.md)
+- [架构地图、决策记录与优化任务池](docs/ARCHITECTURE_GOVERNANCE.md)
