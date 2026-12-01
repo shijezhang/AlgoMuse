@@ -1,4 +1,9 @@
-export type ParamValue = string | number | boolean;
+import type { components } from './openapi.generated';
+
+type Schema<Name extends keyof components['schemas']> = components['schemas'][Name];
+
+export type Parameter = Schema<'ParameterSchema'>;
+export type ParamValue = Parameter['default'];
 export type Params = Record<string, ParamValue>;
 export type Metric = number | string | boolean | null;
 export type Metrics = Record<string, Metric>;
@@ -17,13 +22,16 @@ export type Table = Chart & { kind: 'table'; columns: string[]; rows: Cells; act
 export type Flow = Chart & { kind: 'flow'; items: {label: string; detail?: string; active?: boolean}[] };
 export type TextVisual = Chart & { kind: 'text'; text: string };
 export type View = Bars | Matrix | Line | Scatter | Grid | Tree | Tokens | Table | Flow | TextVisual;
-export type TraceEvent = { step: number; phase: string; event_type: string; state: {views?: View[]; [key: string]: unknown}; metrics: Metrics; explanation: string; code_reference: {file: string; line: number} };
-export type Run = {schema_version: string; algorithm_id: string; run_id: string; seed: number; params: Params; events: TraceEvent[]; result: {metrics?: Metrics; [key: string]: unknown}; elapsed_ms: number};
-export type Comparison = {runs: Run[]};
-export type Job<T> = {run_id: string; algorithm_id: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; result: T | null; error: {code: string; message: string} | null};
-export type Exhibit = {id: string; gallery: string; title: string; english: string; description: string; difficulty: string; tags: string[]; preview: View['kind']};
-export type Gallery = {id: string; title: string; english: string; description: string; accent: string; icon: string; roadmap: string[]};
-export type Parameter = {key: string; label: string; kind: string; default: ParamValue; help: string; min: number | null; max: number | null; step: number | null; options: Record<string, string>};
-export type Detail = Exhibit & {params: Parameter[]; presets: Record<string, Params>; compare_key: string | null};
-export type Knowledge = {markdown: string; source: {file: string; text: string}};
-export type Catalog = {galleries: Gallery[]; exhibits: Exhibit[]};
+
+export type TraceEvent = Schema<'TraceEvent'> & {state: {views?: View[]}; metrics: Metrics};
+export type Run = Schema<'RunResponse'> & {events: TraceEvent[]; result: {metrics?: Metrics}};
+export type Comparison = Schema<'ComparisonResponse'> & {runs: Run[]};
+export type Job<T> = Omit<Schema<'JobResponse'>, 'result'> & {result: T | null};
+export type Exhibit = Schema<'ExhibitSummary'>;
+export type Gallery = Schema<'GallerySummary'>;
+export type Detail = Schema<'ExhibitDetail'>;
+export type Knowledge = Schema<'KnowledgeResponse'>;
+export type Catalog = Schema<'CatalogResponse'>;
+export type ErrorResponse = Schema<'ErrorResponse'>;
+export type RunRequest = Schema<'RunRequest'>;
+export type CompareRequest = Schema<'CompareRequest'>;

@@ -1,4 +1,4 @@
-import type { Catalog, Comparison, Detail, Job, Knowledge, Params, Run, View } from './types';
+import type { Catalog, CompareRequest, Comparison, Detail, ErrorResponse, Job, Knowledge, Params, Run, RunRequest, View } from './types';
 
 export type PendingJobStatus = Extract<Job<unknown>['status'], 'queued' | 'running'>;
 export type JobOptions = { signal: AbortSignal; onStatus: (value: PendingJobStatus) => void };
@@ -12,7 +12,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('连接不到实验服务，请确认本地服务已启动。');
   }
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
+    const payload: ErrorResponse | null = await response.json().catch(() => null);
     throw new Error(payload?.error?.message || `请求失败（${response.status}）。`);
   }
   return response.json();
@@ -52,7 +52,7 @@ export const api = {
   knowledge: (id: string) => request<Knowledge>(`/exhibits/${id}/knowledge`),
   previews: () => request<Record<string, View[]>>('/previews'),
   run: (id: string, params: Params, seed: number, options: JobOptions) =>
-    submitJob<Run>(`/exhibits/${id}/runs`, {params, seed}, options),
+    submitJob<Run>(`/exhibits/${id}/runs`, {params, seed} satisfies RunRequest, options),
   compare: (id: string, variants: Params[], seed: number, options: JobOptions) =>
-    submitJob<Comparison>(`/exhibits/${id}/compare`, {variants, seed}, options),
+    submitJob<Comparison>(`/exhibits/${id}/compare`, {variants, seed} satisfies CompareRequest, options),
 };

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Bookmark, BookOpen, ChevronRight, Code2, Columns2, FlaskConical, ListTree, Maximize2, Minimize2, PanelLeft, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
 import { api } from '../engine/api';
+import { experimentSeed } from '../engine/openapi.generated';
 import { usePreferences } from '../engine/store';
 import { useExperimentJob } from '../engine/useExperimentJob';
 import type { Catalog, Detail, Params, ParamValue, Run, TraceEvent } from '../engine/types';
@@ -24,7 +25,7 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
   const gallery = catalog.galleries.find(g=>g.id===detail.gallery);
   const saved = usePreferences.getState().experiments[detail.id];
   const [params,setParams] = useState<Params>(()=>({...defaults(detail),...saved?.params}));
-  const [seed,setSeed] = useState<number|string>(saved?.seed ?? 42);
+  const [seed,setSeed] = useState<number|string>(saved?.seed ?? experimentSeed.default);
   const [run,setRun] = useState<Run|null>(null);
   const [step,setStep] = useState(0);
   const [playing,setPlaying] = useState(false);
@@ -52,8 +53,8 @@ function LabExperiment({detail,catalog}: {detail:Detail;catalog:Catalog}) {
     setPlaying(false);
     const numericSeed = Number(nextSeed);
     return execute(options => {
-      if (nextSeed === '' || !Number.isInteger(numericSeed) || numericSeed < 0 || numericSeed > 4294967295) {
-        throw new Error('随机种子必须为 0 至 4294967295 的整数。');
+      if (nextSeed === '' || !Number.isInteger(numericSeed) || numericSeed < experimentSeed.min || numericSeed > experimentSeed.max) {
+        throw new Error(`随机种子必须为 ${experimentSeed.min} 至 ${experimentSeed.max} 的整数。`);
       }
       return api.run(detail.id, nextParams, numericSeed, options);
     }, result => {

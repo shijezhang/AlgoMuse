@@ -13,7 +13,7 @@ from .core import SCHEMA_VERSION, Exhibit, InputError, RunLimit
 from .engine import JobStore, execute
 from .registry import REGISTRY, catalog
 from .schemas import (
-    CatalogResponse, CompareRequest, ErrorDetail, ErrorResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse,
+    DEFAULT_SEED, CatalogResponse, CompareRequest, ErrorDetail, ErrorResponse, ExhibitDetail, Health, JobResponse, KnowledgeResponse,
     Previews, RunRequest,
 )
 
@@ -138,7 +138,7 @@ def exhibit_knowledge(exhibit_id: str) -> dict:
 
 @lru_cache(maxsize=24)
 def preview(exhibit_id: str) -> list:
-    run = execute(exhibit_or_404(exhibit_id), {}, 42)
+    run = execute(exhibit_or_404(exhibit_id), {}, DEFAULT_SEED)
     key = exhibit_or_404(exhibit_id).preview
     events = run["events"]
     if exhibit_id == "sorting" and len(events) > 8:

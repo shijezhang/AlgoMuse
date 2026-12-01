@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { ChevronDown, ImagePlus, LocateFixed, Pencil, RotateCcw } from 'lucide-react';
+import { experimentSeed } from '../engine/openapi.generated';
 import type { Detail, Parameter, Params, ParamValue } from '../engine/types';
 
 function parsedGrid(value: string) {
@@ -121,7 +122,7 @@ export function Parameters({detail,params,seed,setParam,setSeed,preset,reset}: {
       {!!Object.keys(detail.presets).length && <div className="field"><label htmlFor="preset">实验预设</label><select id="preset" value="" onChange={e=>preset(e.target.value)}><option value="" disabled>选择预设</option>
         {Object.keys(detail.presets).map(name=><option key={name}>{name}</option>)}</select></div>}
       {detail.params.map(field=><Field key={field.key} field={field} value={params[field.key]??field.default} change={value=>setParam(field.key,value)}/>)}
-      <div className="field"><label htmlFor="seed">随机种子</label><input id="seed" type="number" value={seed} min="0" max="4294967295" step="1"
+      <div className="field"><label htmlFor="seed">随机种子</label><input id="seed" type="number" value={seed} min={experimentSeed.min} max={experimentSeed.max} step="1"
         onChange={e=>setSeed(e.target.value===''?'':Number(e.target.value))}/><small>相同参数与种子可复现计算。</small></div>
     </div>
   </div>;

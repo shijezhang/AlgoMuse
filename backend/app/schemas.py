@@ -5,20 +5,22 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+DEFAULT_SEED = 42
 Seed = Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]
+ParamValue = str | int | float | bool
 Previews = dict[str, list[dict[str, Any]]]
 
 
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     params: dict[str, Any] = Field(default_factory=dict, max_length=40)
-    seed: Seed = 42
+    seed: Seed = DEFAULT_SEED
 
 
 class CompareRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     variants: list[dict[str, Any]] = Field(min_length=2, max_length=3)
-    seed: Seed = 42
+    seed: Seed = DEFAULT_SEED
 
 
 class Health(BaseModel):
@@ -57,7 +59,7 @@ class ParameterSchema(BaseModel):
     key: str
     label: str
     kind: str
-    default: str | int | float | bool
+    default: ParamValue
     help: str
     min: float | None
     max: float | None
@@ -67,7 +69,7 @@ class ParameterSchema(BaseModel):
 
 class ExhibitDetail(ExhibitSummary):
     params: list[ParameterSchema]
-    presets: dict[str, dict[str, Any]]
+    presets: dict[str, dict[str, ParamValue]]
     compare_key: str | None
 
 
@@ -101,7 +103,7 @@ class RunResponse(BaseModel):
     algorithm_id: str
     run_id: str
     seed: int
-    params: dict[str, Any]
+    params: dict[str, ParamValue]
     events: list[TraceEvent]
     result: dict[str, Any]
     elapsed_ms: float

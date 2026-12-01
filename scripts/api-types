@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+(cd backend && uv run --locked python -c 'import json; from app.main import app; print(json.dumps(app.openapi()))') \
+  | node frontend/scripts/api-types.mjs "$@"
