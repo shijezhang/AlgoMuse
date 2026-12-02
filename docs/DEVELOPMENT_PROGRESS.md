@@ -23,3 +23,7 @@ Git 检查点记录了初始化、平台样板、展馆扩展及最终交付。�
 | 5 体验与验收 | 优化八个重点展品的真实计算呈现、搜索、画布及存储异常。最终锁定安装和启动成功，216 项 pytest、49 项 Chromium、TypeScript 与生产构建全部通过。MLP 默认 37 帧的 gzip 响应实测为 75,762 字节。截图检查、性能口径和剩余浏览器覆盖见测试报告。 |
 
 五个阶段均在 `codex/v2-algorithm-museum` 保留 Git 检查点。可用 `git log --oneline main..HEAD` 查看。实现范围与验收标准见 [V2.0 开发计划](V2.0_DEVELOPMENT_PLAN.md)。
+
+## README 导览更新 · 2026-12-02
+
+改写首页文档，用实机 SVM、Top-P 和 Q-Learning 截图带读者复现实验。增加工作流图与展馆直达链接，保留本地启动、开发和测试说明。验证结果见 [测试报告](TEST_REPORT.md)。
